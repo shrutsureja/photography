@@ -112,7 +112,11 @@ export function useZipDownload(slug: string, searchId: string) {
     onSuccess: (url) => {
       if (url) startDownload(url);
     },
-    onError: () => toast.error('The download did not start. Check your connection and try again.'),
+    onError: (error) => {
+      // An ended session has its own screen, which is already on its way.
+      if (isApiError(error, 401)) return;
+      toast.error('The download did not start. Check your connection and try again.');
+    },
   });
 
   return {

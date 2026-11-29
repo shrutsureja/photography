@@ -50,7 +50,9 @@ export function LandingScreen() {
       <Screen>
         <div
           className={cn(
-            'flex flex-1 flex-col gap-stack py-4',
+            'flex flex-1 flex-col gap-stack',
+            // A full cover starts at the top edge.
+            full ? 'pb-4' : 'py-4',
             centred && 'items-stretch text-center',
           )}
         >

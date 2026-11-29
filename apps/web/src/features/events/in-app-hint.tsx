@@ -3,7 +3,7 @@
 import { CopyIcon, TriangleAlertIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useInAppBrowser } from '@/lib/use-in-app-browser';
 
@@ -25,10 +25,9 @@ export function InAppHint({ className }: { className?: string }) {
   return (
     <Alert variant="warning" className={className}>
       <TriangleAlertIcon aria-hidden="true" />
-      <AlertTitle>You are inside another app</AlertTitle>
       <AlertDescription>
-        For the camera and downloads, open the menu and choose &quot;Open in browser&quot;.
-        <Button variant="outline" size="sm" className="mt-2 flex" onClick={() => void copyLink()}>
+        Camera or download not working? Open the menu and choose &quot;Open in browser&quot;.
+        <Button variant="link" size="sm" className="flex px-0" onClick={() => void copyLink()}>
           <CopyIcon aria-hidden="true" data-icon="inline-start" />
           Copy link
         </Button>

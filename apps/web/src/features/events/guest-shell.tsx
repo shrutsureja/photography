@@ -12,7 +12,7 @@ import { GuestEventContext } from '@/features/events/event-context';
 import { GallerySkeleton, LandingSkeleton } from '@/features/events/skeletons';
 import { isApiError } from '@/lib/api/client';
 import { isInAppBrowser } from '@/lib/in-app-browser';
-import { DEFAULT_THEME_KEY, resolveTheme } from '@/styles/themes/registry';
+import { resolveTheme } from '@/styles/themes/registry';
 
 /**
  * Everything under `/e/[slug]`: loads the event once, puts its theme on the document and reports
@@ -70,8 +70,14 @@ export function GuestShell({ slug, children }: { slug: string; children: ReactNo
     return pathname.endsWith('/photos') ? <GallerySkeleton /> : <LandingSkeleton />;
   }
 
+  const themed = value !== null && !gone;
   return (
-    <div data-guest-root data-theme={value && !gone ? theme.key : DEFAULT_THEME_KEY}>
+    <div
+      data-guest-root={themed || undefined}
+      data-theme={themed ? theme.key : undefined}
+      // No web font is asked for until it is known which theme's is needed.
+      data-guest-loading={(!event && !error) || undefined}
+    >
       {body()}
     </div>
   );

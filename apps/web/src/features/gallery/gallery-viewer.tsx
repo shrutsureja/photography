@@ -67,6 +67,8 @@ export function GalleryViewer({
       toast.success('Download started. Look in your Downloads or gallery.');
     },
     onError: (error) => {
+      // An ended session has its own screen, which is already on its way.
+      if (isApiError(error, 401)) return;
       if (isApiError(error, 404)) {
         toast.error('That photo is no longer available.');
         void client.invalidateQueries({ queryKey: guestKeys.photos(slug) });
@@ -88,7 +90,9 @@ export function GalleryViewer({
       if (searchId) removeMatch(client, slug, searchId, photoId);
       toast.success('Removed from your photos.');
     },
-    onError: () => toast.error('That did not go through. Try again.'),
+    onError: (error) => {
+      if (!isApiError(error, 401)) toast.error('That did not go through. Try again.');
+    },
   });
 
   const changeIndex = useCallback(

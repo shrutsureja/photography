@@ -109,6 +109,8 @@ export function SelfieCapture({
   const camera = useCamera();
   const [selfie, setSelfie] = useState<Selfie | null>(null);
   const [fileProblem, setFileProblem] = useState<FileProblem | null>(null);
+  // A file the browser cannot draw is still sent: the search says whether it can read it.
+  const [unshownUrl, setUnshownUrl] = useState<string | null>(null);
   // The stream whose first frame has arrived: capturing before that would give an empty picture.
   const [playingStream, setPlayingStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -201,15 +203,19 @@ export function SelfieCapture({
       {/* The picture is positioned inside, so the box never changes size when it arrives. */}
       <div
         data-stage
-        className="relative flex min-h-80 flex-1 items-center justify-center overflow-hidden rounded-surface bg-stage text-stage-foreground"
+        className="relative flex min-h-64 flex-1 items-center justify-center overflow-hidden rounded-surface bg-stage text-stage-foreground"
       >
-        {selfie ? (
+        {selfie && selfie.previewUrl !== unshownUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a local object URL
           <img
             src={selfie.previewUrl}
             alt="Your selfie"
+            onError={() => setUnshownUrl(selfie.previewUrl)}
             className={cn('absolute inset-0 size-full object-contain', selfie.mirrored && '-scale-x-100')}
           />
+        ) : null}
+        {selfie && selfie.previewUrl === unshownUrl ? (
+          <p className="p-gutter text-center">This photo cannot be shown here.</p>
         ) : null}
         {!selfie && isLive ? (
           <video
@@ -225,7 +231,8 @@ export function SelfieCapture({
         {!selfie && camera.state.kind !== 'failed' ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute aspect-3/4 h-3/4 max-w-4/5 rounded-capture border-4 border-capture-ring"
+            // Sits above the middle, clear of the tip at the bottom.
+            className="pointer-events-none absolute mb-14 aspect-3/4 h-2/3 max-w-4/5 rounded-capture border-4 border-capture-ring"
           />
         ) : null}
         {camera.state.kind === 'starting' ? <Spinner className="absolute size-10" /> : null}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { CameraIcon, SearchXIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback } from 'react';
@@ -74,7 +74,7 @@ function Matches({ session, searchId }: { session: GuestSession; searchId: strin
   // Written by the search itself. After a reload it is unknown until every page is in.
   const { data: searched } = useQuery<number>({
     queryKey: guestKeys.matchCount(slug, searchId),
-    enabled: false,
+    queryFn: skipToken,
   });
   const photos = photosOf(query.data);
   const complete = query.isSuccess && !query.hasNextPage;
@@ -87,7 +87,7 @@ function Matches({ session, searchId }: { session: GuestSession; searchId: strin
       session={session}
       tab="mine"
       heading={
-        count !== undefined
+        count !== undefined && !empty
           ? headingFor(count)
           : status === 'loading'
             ? null

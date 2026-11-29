@@ -56,7 +56,7 @@ export function EventCover({
         <Panel
           url={url}
           label={letters}
-          className="h-72 w-60 shrink-0 self-center rounded-t-full rounded-b-surface border-8 border-cta bg-art-1"
+          className="h-72 w-60 shrink-0 self-center rounded-arch border-8 border-cta bg-art-1"
         />
       );
     case 'framed':

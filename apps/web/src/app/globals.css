@@ -95,6 +95,9 @@
   --radius-surface: var(--corner-surface);
   --radius-tile: var(--corner-tile);
   --radius-capture: var(--corner-capture);
+  /* The arched cover. Percentages: a huge radius would shrink the bottom corners away. */
+  --radius-arch: 50% 50% var(--corner-surface) var(--corner-surface) / 40% 40% var(--corner-surface)
+    var(--corner-surface);
   /* Multi-line boxes (fields, alerts, option cards) must not become pills. */
   --radius-box: min(var(--corner-control), 1rem);
 

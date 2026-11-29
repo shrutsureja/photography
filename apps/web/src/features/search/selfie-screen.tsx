@@ -26,7 +26,7 @@ function SelfieSkeleton() {
         </span>
         <Skeleton className="h-control w-full" />
         <Skeleton className="h-9 w-48" />
-        <Skeleton className="min-h-80 w-full flex-1 rounded-surface" />
+        <Skeleton className="min-h-64 w-full flex-1 rounded-surface" />
         <Skeleton className="h-control-lg w-full rounded-control" />
         <Skeleton className="h-control w-full rounded-control" />
       </ScreenBody>
