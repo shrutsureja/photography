@@ -32,6 +32,8 @@ One server, so this must be tiny: **under 250 MB of memory in total**, with limi
 - "Photos of me are missing" feedback next to "this is not me".
 - Cover photo for the event page and WhatsApp preview.
 
+What is still open, with bugs and ideas from testing: [pending](../pending.md).
+
 ## Out
 Super admin, roles and teams, self-signup, payments, watermarks, approval workflow, video, RAW and HEIC,
 OTP, WhatsApp or email sending, native app, comments, favourites, guest uploads, multiple languages.
