@@ -69,7 +69,7 @@ seed: ## Sample photographer, event, folders, photos and guests (needs api and w
 	$(need_api)
 	$(LOCAL) uv run --script testing/seed.py
 
-smoke: ## End-to-end check over HTTP with the fake face engine (needs api and worker)
+smoke: ## End-to-end check over HTTP, fake face engine (needs api, worker, zip-worker)
 	$(need_api)
 	$(LOCAL) uv run --script testing/smoke.py
 

@@ -11,7 +11,8 @@ make api       # then, each in its own terminal: make worker, make zip-worker, m
 make seed      # sample event, photos and guests
 ```
 
-- `make smoke` walks the whole product over HTTP and checks the access rules; it needs the API and the photo worker.
+- `make smoke` walks the whole product over HTTP, ZIP downloads included, and checks the access rules; it needs the
+  API, the photo worker and the ZIP worker.
   Seed and smoke use generated images and the fake face engine, and only run against this machine.
 - `make reset` wipes local data. `make down` keeps it. `make help` lists the rest.
 - `make check` before a PR. CI runs its API and web checks. After touching `infra/` also run
