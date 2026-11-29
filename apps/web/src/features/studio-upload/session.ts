@@ -548,7 +548,8 @@ export class UploadSession {
   }
 
   private takeSnapshot(): UploadSnapshot {
-    const inFlight = [...this.active];
+    // One that just failed or arrived is still being wound up: it is listed elsewhere.
+    const inFlight = [...this.active].filter((item) => item.status === 'uploading');
     const sentBytes = this.settledBytes + inFlight.reduce((sum, item) => sum + item.sentBytes, 0);
     return {
       ...this.target,

@@ -82,6 +82,8 @@ const noSnapshot = () => null;
 export function UploadProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<UploadSession | null>(null);
+  // Made once: it owns the hashing worker, which every upload shares.
+  const [deps] = useState(browserDeps);
   const snapshot = useSyncExternalStore(
     session?.subscribe ?? noSubscription,
     session?.getSnapshot ?? noSnapshot,
@@ -110,12 +112,12 @@ export function UploadProvider({ children }: { children: ReactNode }) {
         return true;
       }
       // A finished upload starts afresh: the server says which files it already has.
-      const next = new UploadSession(target, browserDeps());
+      const next = new UploadSession(target, deps);
       next.add(files);
       setSession(next);
       return true;
     },
-    [session],
+    [session, deps],
   );
 
   const discard = useCallback(() => {

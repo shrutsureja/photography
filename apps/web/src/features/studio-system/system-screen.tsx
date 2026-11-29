@@ -67,8 +67,8 @@ function Status({ status }: { status: OpsStatus }) {
           {status.queues.map((queue) => (
             <StatTile
               key={queue.kind}
-              label={QUEUE_LABELS[queue.kind]}
-              value={`${formatCount(queue.queued)} waiting`}
+              label={`${QUEUE_LABELS[queue.kind]}, waiting`}
+              value={formatCount(queue.queued)}
               detail={`${formatCount(queue.running)} running`}
             />
           ))}

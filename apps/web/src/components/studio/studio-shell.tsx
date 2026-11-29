@@ -44,11 +44,11 @@ function NavLink({ item }: { item: NavItem }) {
       href={item.href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex min-h-control-sm items-center gap-2 rounded-control px-3 font-semibold text-muted-foreground hover:bg-muted hover:text-foreground',
+        'flex min-h-control-sm items-center gap-2 rounded-control px-2.5 text-sm font-semibold md:px-3 md:text-body text-muted-foreground hover:bg-muted hover:text-foreground',
         active && 'bg-accent font-bold text-accent-foreground',
       )}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <Icon aria-hidden="true" className="hidden size-4 shrink-0 md:block" />
       {item.label}
     </Link>
   );
@@ -80,9 +80,10 @@ export function StudioShell({
           <span className="hidden max-w-full truncate px-3 text-sm text-muted-foreground md:block" title={email}>
             {email}
           </span>
-          <Button variant="ghost" size="sm" onClick={onSignOut}>
-            <LogOutIcon aria-hidden="true" data-icon="inline-start" />
-            Sign out
+          {/* An icon on a phone, so the navigation stays two rows high. */}
+          <Button variant="ghost" size="sm" className="min-w-control-sm" onClick={onSignOut}>
+            <LogOutIcon aria-hidden="true" />
+            <span className="sr-only md:not-sr-only">Sign out</span>
           </Button>
         </div>
       </nav>

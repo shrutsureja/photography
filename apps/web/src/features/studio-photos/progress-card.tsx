@@ -8,9 +8,13 @@ import { Progress, ProgressLabel } from '@/components/ui/progress';
 import { formatCount, formatSeconds, plural } from '@/features/studio-api/format';
 import { isProcessing, useProgress } from '@/features/studio-photos/queries';
 import { RetryFailedButton } from '@/features/studio-photos/retry-failed-button';
+import { isUnfinished, useUpload } from '@/features/studio-upload/upload-provider';
 
 /** How far the server is with what it has accepted. Hidden until there is a photo. */
-export function ProgressCard({ eventId, live = false }: { eventId: string; live?: boolean }) {
+export function ProgressCard({ eventId }: { eventId: string }) {
+  const { snapshot } = useUpload();
+  // While this browser is uploading into the event, new photos keep arriving.
+  const live = snapshot?.eventId === eventId && isUnfinished(snapshot);
   const progress = useProgress(eventId, live);
 
   if (progress.isPending) return <LoadingState label="Loading progress" />;

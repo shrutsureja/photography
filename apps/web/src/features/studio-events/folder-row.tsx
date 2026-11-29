@@ -67,7 +67,7 @@ export function FolderRow({ folder }: { folder: Folder }) {
             className={buttonVariants({ variant: 'outline', size: 'sm' })}
             aria-label={`Upload to ${folder.name}`}
           >
-            <UploadIcon aria-hidden="true" data-icon="inline-start" />
+            <UploadIcon aria-hidden="true" data-icon="inline-start" className="hidden sm:block" />
             Upload
           </Link>
           <Link
@@ -75,7 +75,7 @@ export function FolderRow({ folder }: { folder: Folder }) {
             className={buttonVariants({ variant: 'secondary', size: 'sm' })}
             aria-label={`Photos in ${folder.name}`}
           >
-            <ImagesIcon aria-hidden="true" data-icon="inline-start" />
+            <ImagesIcon aria-hidden="true" data-icon="inline-start" className="hidden sm:block" />
             Photos
           </Link>
           <Button
@@ -104,10 +104,11 @@ export function FolderRow({ folder }: { folder: Folder }) {
       <ConfirmDialog
         open={dialog === 'publish'}
         title={`Make “${folder.name}” public?`}
-        description={`Every guest with the event link will be able to see and download its ${plural(
-          folder.photo_count,
-          'photo',
-        )}, and anything you upload to it later. No unlock code is needed.`}
+        description={`Guests will be able to see and download ${
+          folder.photo_count === 0
+            ? 'everything you upload to it'
+            : `its ${plural(folder.photo_count, 'photo')}, and anything you upload to it later,`
+        } without the unlock code. With browsing off, each guest sees only the photos their selfie finds.`}
         confirmLabel="Make public"
         pending={update.isPending}
         onConfirm={() => changeVisibility('public')}

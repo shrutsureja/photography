@@ -60,7 +60,9 @@ export function UploadScreen() {
   const elsewhere = snapshot && isUnfinished(snapshot) && !mine ? snapshot : null;
   const busyFolder = mine && isUnfinished(mine) ? mine.folderId : null;
   const wanted = busyFolder ?? requested;
-  const folder = folders.data?.find((item) => item.id === wanted) ?? folders.data?.[0];
+  // With several folders nothing is preselected: a private set must not land in a public one.
+  const only = folders.data?.length === 1 ? folders.data[0] : undefined;
+  const folder = folders.data?.find((item) => item.id === wanted) ?? only;
   const progress = useProgress(event.id, mine !== null && isUnfinished(mine));
   const unfinishedEarlier = progress.data?.counts.pending_upload ?? 0;
 
@@ -90,7 +92,7 @@ export function UploadScreen() {
       </PageBody>
     );
   }
-  if (!folder) {
+  if (folders.data.length === 0) {
     return (
       <PageBody>
         <PageHeader title="Upload" description={event.name} />
@@ -113,6 +115,7 @@ export function UploadScreen() {
   }
 
   const paused = mine?.phase === 'paused';
+  const blocked = !folder || elsewhere !== null;
 
   return (
     <PageBody
@@ -123,7 +126,7 @@ export function UploadScreen() {
             Resume upload
           </Button>
         ) : (
-          <Button size="lg" disabled={elsewhere !== null} onClick={() => filesInput.current?.click()}>
+          <Button size="lg" disabled={blocked} onClick={() => filesInput.current?.click()}>
             <ImagePlusIcon aria-hidden="true" data-icon="inline-start" />
             {busyFolder ? 'Add photos' : 'Choose photos'}
           </Button>
@@ -158,24 +161,29 @@ export function UploadScreen() {
           <FieldLabel htmlFor="upload-folder">Upload into</FieldLabel>
           <NativeSelect
             id="upload-folder"
-            value={folder.id}
+            value={folder?.id ?? ''}
             disabled={busyFolder !== null}
             onChange={(change) =>
               router.replace(`${pathname}?folder=${change.target.value}`, { scroll: false })
             }
           >
+            {folder ? null : <option value="">Choose a folder</option>}
             {folders.data.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name} ({item.visibility})
               </option>
             ))}
           </NativeSelect>
-          <FieldDescription>{folderHint(folder, event.status === 'published')}</FieldDescription>
+          <FieldDescription>
+            {folder
+              ? folderHint(folder, event.status === 'published')
+              : 'Choose where these photos go.'}
+          </FieldDescription>
         </Field>
         <Button
           variant="outline"
           className="self-start"
-          disabled={elsewhere !== null}
+          disabled={blocked}
           onClick={() => folderInput.current?.click()}
         >
           <FolderUpIcon aria-hidden="true" data-icon="inline-start" />
@@ -220,7 +228,7 @@ export function UploadScreen() {
       ) : null}
       <section className="flex flex-col gap-3" aria-label="Processing">
         <h2 className="text-lg font-bold">Processing</h2>
-        <ProgressCard eventId={event.id} live={mine !== null && isUnfinished(mine)} />
+        <ProgressCard eventId={event.id} />
         {progress.data && Object.values(progress.data.counts).every((count) => count === 0) ? (
           <p className="text-muted-foreground">Photos appear here once they are uploaded.</p>
         ) : null}

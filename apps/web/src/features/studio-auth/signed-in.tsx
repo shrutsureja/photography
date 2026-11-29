@@ -19,11 +19,10 @@ function Shell({ email, children }: { email: string; children: ReactNode }) {
   const [confirming, setConfirming] = useState(false);
 
   function signOut() {
+    // Before signing out, so files that already arrived can still be reported.
+    discard();
     logout.mutate(undefined, {
-      onSuccess: () => {
-        discard();
-        router.replace(LOGIN_PATH);
-      },
+      onSuccess: () => router.replace(LOGIN_PATH),
       onError: (error) => toast.error(errorText(error)),
     });
   }

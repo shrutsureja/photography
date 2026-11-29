@@ -4,10 +4,20 @@ function toHex(digest: ArrayBuffer): string {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * Gives the file's memory back at once. Left to the garbage collector, a few thousand large files
+ * pile up to gigabytes before it runs. Older browsers have no `transfer` and wait for the collector.
+ */
+function release(buffer: ArrayBuffer & { transfer?: (length: number) => ArrayBuffer }): void {
+  buffer.transfer?.(0);
+}
+
 async function hash({ id, file }: HashRequest): Promise<HashReply> {
   try {
     const bytes = await file.arrayBuffer();
-    return { id, sha256: toHex(await crypto.subtle.digest('SHA-256', bytes)) };
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    release(bytes);
+    return { id, sha256: toHex(digest) };
   } catch {
     // The page reports it against the file: it was moved, or the disk could not be read.
     return { id, sha256: null };

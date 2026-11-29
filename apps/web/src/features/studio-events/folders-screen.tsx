@@ -99,7 +99,10 @@ export function FoldersScreen() {
           <EyeOffIcon aria-hidden="true" />
           <AlertTitle>Guests cannot see this event yet</AlertTitle>
           <AlertDescription>
-            <Link href={`${base}/share`}>Publish it from Share</Link> when the photos are ready.
+            Publish it when the photos are ready.
+            <Link href={`${base}/share`} className="flex min-h-control-sm w-fit items-center font-bold">
+              Go to Share
+            </Link>
           </AlertDescription>
         </Alert>
       ) : null}

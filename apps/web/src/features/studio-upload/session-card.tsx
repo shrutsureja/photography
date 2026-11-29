@@ -86,6 +86,12 @@ export function SessionCard({
           </ProgressLabel>
         </Progress>
         <Counts snapshot={snapshot} />
+        {snapshot.counts.duplicate > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            “Already there” means this event has the same photo, in this folder or another. It is not
+            copied or moved.
+          </p>
+        ) : null}
         {unfinished ? (
           <p className="text-muted-foreground">Keep this tab open and the device awake.</p>
         ) : null}
