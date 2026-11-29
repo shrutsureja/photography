@@ -1,0 +1,225 @@
+/*
+ * Design tokens: the only file that holds direction-specific values (colour, font, shape, depth,
+ * motion, density). Current direction: "Daylight". Switching direction means editing this file
+ * and, for a new font, package.json.
+ *
+ * Every colour exists in :root (light) and in BOTH dark blocks. tokens.test.ts checks that the two
+ * dark blocks match and that every text pair meets WCAG AA.
+ */
+@import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces and text */
+  --background: #f6f8f7;
+  --foreground: #12201d;
+  --card: #ffffff;
+  --card-foreground: #12201d;
+  --popover: #ffffff;
+  --popover-foreground: #12201d;
+  --muted: #e6ecea;
+  --muted-foreground: #475854;
+
+  /* Actions */
+  --primary: #0b5d56;
+  --primary-hover: #08463f;
+  --primary-foreground: #ffffff;
+  --secondary: #e6ecea;
+  --secondary-hover: #d6e1de;
+  --secondary-foreground: #12201d;
+  --accent: #dbeeea;
+  --accent-foreground: #0b4a44;
+
+  /* Status: the solid colour is text or icon on its own soft ground */
+  --destructive: #a3221b;
+  --destructive-hover: #861a14;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fbe5e3;
+  --success: #1a6130;
+  --success-soft: #e0f0e4;
+  --warning: #744700;
+  --warning-soft: #fbeecb;
+
+  /* Lines and focus. --input is a control boundary, so it keeps 3:1. */
+  --border: #d3ddda;
+  --input: #6f827d;
+  --ring: #0b5d56;
+
+  /* Camera and photo viewer: dark in both themes, so photos read true */
+  --stage: #101817;
+  --stage-foreground: #ffffff;
+  --stage-muted-foreground: #c3d0cd;
+  --overlay: rgb(10 20 18 / 0.6);
+
+  /* Elevation */
+  --elevation-raised: 0 1px 3px rgb(18 32 29 / 0.16);
+  --elevation-overlay: 0 12px 32px rgb(18 32 29 / 0.24);
+
+  /* Type */
+  --font-family-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --type-size-xs: 0.8125rem;
+  --type-leading-xs: 1.125rem;
+  --type-size-sm: 0.875rem;
+  --type-leading-sm: 1.25rem;
+  --type-size-base: 1rem;
+  --type-leading-base: 1.5rem;
+  --type-size-lg: 1.125rem;
+  --type-leading-lg: 1.625rem;
+  --type-size-xl: 1.375rem;
+  --type-leading-xl: 1.75rem;
+  --type-size-2xl: 1.75rem;
+  --type-leading-2xl: 2.125rem;
+  --type-size-3xl: 2.125rem;
+  --type-leading-3xl: 2.375rem;
+  --type-weight-regular: 400;
+  --type-weight-strong: 600;
+  --type-weight-bold: 700;
+  --type-weight-display: 800;
+
+  /* Spacing */
+  --space-unit: 0.25rem;
+
+  /* Shape */
+  --corner-sm: 0.375rem;
+  --corner-md: 0.625rem;
+  --corner-tile: 0.375rem;
+  --corner-capture: 50%;
+
+  /* Motion */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Focus */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+}
+
+/* Guest density is the default: warm, roomy, thumb sized. */
+:root,
+[data-density='guest'] {
+  --type-size-body: var(--type-size-base);
+  --type-leading-body: var(--type-leading-base);
+  --control-height-sm: 2.75rem;
+  --control-height: 3rem;
+  --control-height-lg: 3.5rem;
+  --page-gutter: 1.25rem;
+  --stack-gap: 1rem;
+  --section-gap: 2rem;
+  --corner-control: 0.875rem;
+  --corner-surface: 1.25rem;
+  --tile-gap: 4px;
+  --tile-row-height: 160px;
+}
+
+/*
+ * Studio density: plain and dense, on wide screens only. On a phone the studio keeps the guest
+ * sizes, so it stays readable and thumb friendly. Put data-surface="studio" on the studio layout:
+ * the :has() selector also reaches dialogs and toasts, which render outside that element.
+ */
+@media (min-width: 48rem) {
+  :root:has([data-surface='studio']),
+  [data-density='studio'] {
+    --type-size-body: var(--type-size-sm);
+    --type-leading-body: var(--type-leading-sm);
+    --control-height-sm: 2rem;
+    --control-height: 2.25rem;
+    --control-height-lg: 2.75rem;
+    --page-gutter: 1.5rem;
+    --stack-gap: 0.75rem;
+    --section-gap: 1.5rem;
+    --corner-control: 0.625rem;
+    --corner-surface: 0.875rem;
+    --tile-gap: 2px;
+    --tile-row-height: 140px;
+  }
+}
+
+/* Tablets and touch laptops keep 44px targets in the studio too. */
+@media (min-width: 48rem) and (pointer: coarse) {
+  :root:has([data-surface='studio']),
+  [data-density='studio'] {
+    --control-height-sm: 2.75rem;
+    --control-height: 2.75rem;
+  }
+}
+
+/* Dark: follows the system unless data-theme says otherwise. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --background: #0f1514;
+    --foreground: #e9f1ef;
+    --card: #182120;
+    --card-foreground: #e9f1ef;
+    --popover: #1d2827;
+    --popover-foreground: #e9f1ef;
+    --muted: #222e2c;
+    --muted-foreground: #a9bbb6;
+    --primary: #6fc9bb;
+    --primary-hover: #8ad6ca;
+    --primary-foreground: #06211d;
+    --secondary: #233130;
+    --secondary-hover: #2c3d3b;
+    --secondary-foreground: #e9f1ef;
+    --accent: #1c3b36;
+    --accent-foreground: #bfe8e0;
+    --destructive: #ff9f96;
+    --destructive-hover: #ffb8b1;
+    --destructive-foreground: #2d0805;
+    --destructive-soft: #3d1a17;
+    --success: #8ad89f;
+    --success-soft: #163524;
+    --warning: #f0c46a;
+    --warning-soft: #3a2c0c;
+    --border: #2d3a38;
+    --input: #728783;
+    --ring: #6fc9bb;
+    --stage: #070b0a;
+    --stage-foreground: #ffffff;
+    --stage-muted-foreground: #c3d0cd;
+    --overlay: rgb(0 0 0 / 0.7);
+    --elevation-raised: 0 1px 3px rgb(0 0 0 / 0.5);
+    --elevation-overlay: 0 12px 32px rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0f1514;
+  --foreground: #e9f1ef;
+  --card: #182120;
+  --card-foreground: #e9f1ef;
+  --popover: #1d2827;
+  --popover-foreground: #e9f1ef;
+  --muted: #222e2c;
+  --muted-foreground: #a9bbb6;
+  --primary: #6fc9bb;
+  --primary-hover: #8ad6ca;
+  --primary-foreground: #06211d;
+  --secondary: #233130;
+  --secondary-hover: #2c3d3b;
+  --secondary-foreground: #e9f1ef;
+  --accent: #1c3b36;
+  --accent-foreground: #bfe8e0;
+  --destructive: #ff9f96;
+  --destructive-hover: #ffb8b1;
+  --destructive-foreground: #2d0805;
+  --destructive-soft: #3d1a17;
+  --success: #8ad89f;
+  --success-soft: #163524;
+  --warning: #f0c46a;
+  --warning-soft: #3a2c0c;
+  --border: #2d3a38;
+  --input: #728783;
+  --ring: #6fc9bb;
+  --stage: #070b0a;
+  --stage-foreground: #ffffff;
+  --stage-muted-foreground: #c3d0cd;
+  --overlay: rgb(0 0 0 / 0.7);
+  --elevation-raised: 0 1px 3px rgb(0 0 0 / 0.5);
+  --elevation-overlay: 0 12px 32px rgb(0 0 0 / 0.6);
+}

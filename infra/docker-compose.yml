@@ -1,0 +1,219 @@
+# Production: one server. Drive it with infra/compose.sh, which passes the env file and image tag.
+name: photo
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-service: &service
+  restart: unless-stopped
+  logging: *logging
+
+x-storage-env: &storage-env
+  STORAGE_ENDPOINT_URL: ${STORAGE_ENDPOINT_URL:-}
+  STORAGE_PUBLIC_ENDPOINT_URL: ${STORAGE_PUBLIC_ENDPOINT_URL:-${STORAGE_ENDPOINT_URL:-}}
+  STORAGE_REGION: ${STORAGE_REGION:?set STORAGE_REGION in infra/.env}
+  STORAGE_BUCKET: ${STORAGE_BUCKET:?set STORAGE_BUCKET in infra/.env}
+  STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:?set STORAGE_ACCESS_KEY_ID in infra/.env}
+  STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:?set STORAGE_SECRET_ACCESS_KEY in infra/.env}
+  STORAGE_FORCE_PATH_STYLE: ${STORAGE_FORCE_PATH_STYLE:-true}
+
+x-database-url: &database-url
+  DATABASE_URL: ${DATABASE_URL:-postgresql://photo:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}@db:5432/photo}
+
+x-app-env: &app-env
+  <<: [*storage-env, *database-url]
+  DATABASE_POOLED: ${DATABASE_POOLED:-false}
+  FACE_ENGINE: ${FACE_ENGINE:-insightface}
+  FACE_MODEL: ${FACE_MODEL:-buffalo_l}
+  FACE_CONCURRENCY: ${FACE_CONCURRENCY:-2}
+  ZIP_CONCURRENCY: ${ZIP_CONCURRENCY:-3}
+  PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN in infra/.env}
+  COOKIE_SECURE: "true"
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  # The face model is downloaded to the home directory; keep it on a volume across deploys.
+  HOME: /models
+
+x-worker: &worker
+  <<: *service
+  image: photo-api:${IMAGE_TAG:-latest}
+  pull_policy: never
+  environment: *app-env
+  depends_on:
+    db:
+      condition: service_healthy
+  stop_grace_period: 60s
+  networks: [edge, data]
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2.11.9-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in infra/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in infra/.env}
+    volumes:
+      # The directory, not the file: a checkout replaces the file, and a file mount would go stale.
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    mem_limit: 128m
+    networks: [edge]
+
+  web:
+    <<: *service
+    image: photo-web:${IMAGE_TAG:-latest}
+    build:
+      context: ../apps/web
+    environment:
+      # For server-side calls only. The browser reaches /api through Caddy.
+      API_PROXY_URL: http://api:8000
+    healthcheck:
+      # Any answer below 500 means the server is up; the root page need not exist.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 512m
+    networks: [edge]
+
+  api:
+    <<: *service
+    image: photo-api:${IMAGE_TAG:-latest}
+    build:
+      context: ../apps/api
+    # No access log: request paths contain event slugs, which are share tokens.
+    command:
+      - uvicorn
+      - photo_api.main:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --no-access-log
+      - --proxy-headers
+      - --forwarded-allow-ips=*
+    environment: *app-env
+    volumes:
+      - models:/models
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    # Measured model memory: docs/decisions.md.
+    mem_limit: 900m
+    networks: [edge, data]
+
+  worker:
+    <<: *worker
+    command: ["photo", "worker", "--kinds", "process_photo"]
+    volumes:
+      - models:/models
+    mem_limit: 900m
+    # A quarter of the default CPU share: guests' searches come before indexing.
+    cpu_shares: 256
+
+  # Builds downloads by streaming from bucket to bucket: no face model and no disk space.
+  zip-worker:
+    <<: *worker
+    command: ["photo", "worker", "--kinds", "build_zip"]
+    mem_limit: 256m
+
+  migrate:
+    image: photo-api:${IMAGE_TAG:-latest}
+    pull_policy: never
+    command: ["photo", "migrate", "up"]
+    environment: *app-env
+    profiles: [tools]
+    restart: "no"
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 512m
+    networks: [edge, data]
+
+  db:
+    <<: *service
+    image: pgvector/pgvector:pg16
+    # Keeps values out of the server log: a selfie embedding is a query parameter, and error
+    # details and failed statements quote rows.
+    command:
+      - postgres
+      - -c
+      - log_min_duration_statement=-1
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+    # No ports: only containers on the internal network can reach the database.
+    environment:
+      POSTGRES_USER: photo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+      POSTGRES_DB: photo
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "photo", "-d", "photo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1536m
+    shm_size: 256m
+    networks: [data]
+
+  backup:
+    <<: *service
+    image: photo-backup:${IMAGE_TAG:-latest}
+    build:
+      context: ./backup
+    environment:
+      <<: [*storage-env, *database-url]
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-21}
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+    networks: [edge, data]
+
+  # Phase 1 item 11 adds one small log viewer here. Every service already logs to json-file.
+
+networks:
+  edge: {}
+  data:
+    internal: true
+
+volumes:
+  db-data:
+  models:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,41 @@
+name: deploy
+
+# Off until the repository variable DEPLOY_ENABLED is "true".
+# Setup: docs/architecture/deployment.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/srv/photo' }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for name in SSH_KEY KNOWN_HOSTS HOST USER_NAME; do
+            [[ -n ${!name} ]] || { echo "::error::secret for $name is not set"; exit 1; }
+          done
+          install -m 700 -d "$HOME/.ssh"
+          (umask 077 && printf '%s\n' "$SSH_KEY" >"$HOME/.ssh/deploy_key")
+          printf '%s\n' "$KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$USER_NAME@$HOST" "$(printf '%q ' "$DEPLOY_PATH/infra/deploy.sh" "$COMMIT")"
