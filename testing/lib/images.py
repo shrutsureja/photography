@@ -11,13 +11,14 @@ from dataclasses import dataclass
 
 from PIL import ExifTags, Image, ImageDraw
 
+# Hues sit in the middle of the fake engine's 30 degree steps, so compression cannot split a person.
 PERSON_COLOURS: tuple[tuple[int, int, int], ...] = (
-    (196, 48, 48),
-    (48, 140, 60),
-    (44, 84, 180),
-    (200, 140, 24),
-    (128, 52, 156),
-    (24, 144, 152),
+    (196, 48, 48),  # 0 degrees
+    (48, 140, 48),  # 120
+    (44, 112, 180),  # 210
+    (200, 112, 24),  # 30
+    (150, 48, 150),  # 300
+    (24, 150, 150),  # 180
 )
 SIZES: tuple[tuple[int, int], ...] = (
     (4000, 3000),
