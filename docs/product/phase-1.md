@@ -15,6 +15,18 @@ Anything that does not help the event or the learning is out.
 | 7 | Gallery and download | Grid, full-screen viewer, download one, download all my photos as ZIP (background job) | [gallery](../features/gallery-download.md) |
 | 8 | Unlock private folders | Code for the couple, per event | [events](../features/events-sharing.md) |
 | 9 | Statistics | Funnel, photos, faces, storage, processing time, searches, downloads | [analytics](../features/analytics.md) |
+| 10 | Event themes | Pick one of 5 presets per event in the studio with a preview; the whole guest side follows | [design system](../architecture/design-system.md) |
+| 11 | Status and logs | After deploy: see "Running it during the wedding" | |
+
+## Running it during the wedding (after the app works)
+One server, so this must be tiny: **under 250 MB of memory in total**, with limits set per container.
+- **Is it up?** A free uptime monitor outside our server checks `/health` and `/ready` and alerts our phones. A monitor on
+  the same server cannot report that the server died.
+- **Logs in a browser**, not `docker compose logs`: JSON logs, searchable, kept 7 days with a size cap, behind a login.
+- **One small status page** in the studio: queue depth, oldest job, failures, memory, disk, search p95.
+- **Fixable from a phone by an AI agent**: read-only commands (`make prod-status`, `prod-logs`, `prod-errors`) with the
+  same request id in the API, worker and error responses. A fix goes out by merging a PR; `make prod-rollback` undoes it.
+- Logs never contain selfies, phone numbers, tokens or presigned URLs.
 
 ## Should have: build if the above is working a full day early
 - "Photos of me are missing" feedback next to "this is not me".
