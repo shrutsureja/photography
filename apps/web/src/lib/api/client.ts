@@ -26,6 +26,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details: Record<string, unknown> = {},
+    /** Seconds the server asked us to wait, from `Retry-After`. */
+    readonly retryAfterSeconds: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -34,6 +36,17 @@ export class ApiError extends Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function retryAfter(response: Response): number | null {
+  // Our API sends whole seconds. The date form of the header is not used.
+  const seconds = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+}
+
+export function isApiError(error: unknown, status: number, code?: string): error is ApiError {
+  if (!(error instanceof ApiError) || error.status !== status) return false;
+  return code === undefined || error.code === code;
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -45,6 +58,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     typeof error.code === 'string' ? error.code : UNKNOWN_ERROR_CODE,
     typeof error.message === 'string' ? error.message : 'Something went wrong. Try again.',
     isRecord(error.details) ? error.details : {},
+    retryAfter(response),
   );
 }
 

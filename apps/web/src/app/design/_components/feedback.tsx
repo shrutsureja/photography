@@ -37,6 +37,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Progress, ProgressLabel, ProgressValue } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
+import { Steps } from '@/components/ui/screen';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -237,6 +238,12 @@ export function FeedbackSection() {
       <Dialogs />
       <Loading />
       <Containers />
+      <Block title="Steps">
+        <div className="flex max-w-sm flex-col gap-stack">
+          <Steps step={1} total={3} />
+          <Steps step={3} total={3} />
+        </div>
+      </Block>
     </Section>
   );
 }
