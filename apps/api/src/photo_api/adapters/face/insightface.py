@@ -5,6 +5,7 @@
 # pyright: reportUnknownArgumentType=false
 
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,10 @@ from photo_api.core.ports import Face
 from photo_api.logs import describe_error
 
 _log = logging.getLogger(__name__)
+
+# insightface imports albumentations, which otherwise asks PyPI for a newer version when imported.
+# Set here, before anything can import insightface.
+os.environ.setdefault("NO_ALBUMENTATIONS_UPDATE", "1")
 
 
 class InsightFaceEngine:
