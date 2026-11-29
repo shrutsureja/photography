@@ -97,7 +97,11 @@ class Visitor:
         files = {"selfie": ("selfie.jpg", selfie, "image/jpeg")}
         started = time.perf_counter()
         for _ in range(BUSY_TRIES):
-            response = await self.http.post(f"{self.base}/searches", files=files)
+            try:
+                response = await self.http.post(f"{self.base}/searches", files=files)
+            except httpx.HTTPError as error:
+                self.record.error("search", type(error).__name__)
+                raise Abandoned from error
             if response.status_code != 503:
                 break
             self.record.add("search answered busy", time.perf_counter() - started)
