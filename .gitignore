@@ -1,0 +1,30 @@
+# secrets
+.env
+.env.*
+!.env.example
+# python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+# node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+# photos and local data never belong in git
+/data/
+testing/data/
+testing/photos/
+thumbs/
+settings.json
+!.claude/settings.json
+files.zip
+# tooling
+.claude/worktrees/
+.claude/settings.local.json
+.code-review-graph/
+.DS_Store
