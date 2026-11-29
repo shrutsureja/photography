@@ -1,0 +1,121 @@
+"""`photo`: operator commands. `photo --help` lists them."""
+
+import argparse
+import getpass
+import sys
+from collections.abc import Callable, Sequence
+
+from pydantic import ValidationError
+
+from photo_api.container import Container, build_container
+from photo_api.core.errors import DomainError, InvalidInputError
+from photo_api.db import migrate
+from photo_api.logs import configure_logging
+from photo_api.settings import Settings, load_settings
+
+Command = Callable[[argparse.Namespace, Settings], int]
+
+
+def _with_container(
+    run: Callable[[argparse.Namespace, Container], int],
+) -> Command:
+    def command(args: argparse.Namespace, settings: Settings) -> int:
+        container = build_container(settings)
+        try:
+            return run(args, container)
+        finally:
+            container.close()
+
+    return command
+
+
+def _migrate_up(_: argparse.Namespace, settings: Settings) -> int:
+    applied = migrate.up(settings.database_url.get_secret_value())
+    for name in applied:
+        print(f"applied {name}")
+    if not applied:
+        print("nothing to apply")
+    return 0
+
+
+def _migrate_status(_: argparse.Namespace, settings: Settings) -> int:
+    for state in migrate.status(settings.database_url.get_secret_value()):
+        when = state.applied_at.isoformat(timespec="seconds") if state.applied_at else "pending"
+        print(f"{state.name}  {when}")
+    return 0
+
+
+def _read_password(from_stdin: bool) -> str:
+    """A password is typed at a prompt or piped in. It is never an argument, so it stays out of history."""
+    if from_stdin or not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\r\n")
+    password = getpass.getpass("Password: ")
+    if getpass.getpass("Repeat password: ") != password:
+        raise InvalidInputError("The two passwords differ.")
+    return password
+
+
+def _user_create(args: argparse.Namespace, container: Container) -> int:
+    user = container.auth.create_user(args.email, _read_password(args.password_stdin))
+    print(f"created {user.email}")
+    return 0
+
+
+def _event_list(_: argparse.Namespace, container: Container) -> int:
+    events = container.event_admin.list_all()
+    if not events:
+        print("no events")
+    for event in events:
+        print(
+            f"{event.event_date}  {event.status:9}  {event.slug}  {event.owner_email}  {event.name}\n"
+            f"    {event.photo_count} photos, {event.face_count} faces, "
+            f"delete after {event.delete_after or 'not set'}"
+        )
+    return 0
+
+
+def _event_purge(args: argparse.Namespace, container: Container) -> int:
+    if not args.yes:
+        print("This permanently deletes the event's faces, matches and guests and unpublishes it.")
+        if input("Type the slug to continue: ").strip() != args.slug:
+            print("nothing deleted")
+            return 1
+    result = container.event_admin.purge(args.slug)
+    print(f"deleted {result.faces} faces, {result.matches} matches and {result.guests} guests")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="photo", description="Operate the event photo service.")
+    commands = parser.add_subparsers(required=True)
+
+    migrations = commands.add_parser("migrate", help="database migrations").add_subparsers(required=True)
+    migrations.add_parser("up", help="apply pending migrations").set_defaults(run=_migrate_up)
+    migrations.add_parser("status", help="show applied and pending").set_defaults(run=_migrate_status)
+
+    users = commands.add_parser("user", help="photographer accounts").add_subparsers(required=True)
+    create = users.add_parser("create", help="create an account; the password is prompted or read from stdin")
+    create.add_argument("--email", required=True)
+    create.add_argument("--password-stdin", action="store_true", help="read the password from standard input")
+    create.set_defaults(run=_with_container(_user_create))
+
+    events = commands.add_parser("event", help="events").add_subparsers(required=True)
+    events.add_parser("list", help="list every event").set_defaults(run=_with_container(_event_list))
+    purge = events.add_parser("purge", help="delete an event's faces, matches and guests")
+    purge.add_argument("slug")
+    purge.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    purge.set_defaults(run=_with_container(_event_purge))
+
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    run: Command = args.run
+    try:
+        settings = load_settings()
+        configure_logging(settings.log_level)
+        return run(args, settings)
+    except (DomainError, migrate.MigrationError, ValidationError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1

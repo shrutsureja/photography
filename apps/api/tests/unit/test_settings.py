@@ -38,3 +38,11 @@ def test_public_origin_drops_path_and_slash() -> None:
 def test_public_base_url_must_be_http(url: str) -> None:
     with pytest.raises(ValidationError):
         make_settings(public_base_url=url)
+
+
+def test_a_settings_error_does_not_print_secrets() -> None:
+    with pytest.raises(ValidationError) as raised:
+        make_settings(storage_secret_access_key="very-secret")
+
+    assert "very-secret" not in str(raised.value)
+    assert "db-password" not in str(raised.value)
