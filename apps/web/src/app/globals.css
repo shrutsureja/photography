@@ -1,0 +1,164 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '../styles/tokens.css';
+
+/* Base UI marks orientation with data-orientation. */
+@custom-variant data-horizontal (&:where([data-orientation='horizontal']));
+@custom-variant data-vertical (&:where([data-orientation='vertical']));
+
+/*
+ * Tailwind utilities are generated from the tokens. Default colours, fonts, type sizes, radii and
+ * shadows are removed, so `bg-red-500` or `rounded-2xl` produce nothing. `inline` keeps the var()
+ * in each utility, which is what lets density and theme change on a subtree.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-stage: var(--stage);
+  --color-stage-foreground: var(--stage-foreground);
+  --color-stage-muted-foreground: var(--stage-muted-foreground);
+  --color-overlay: var(--overlay);
+
+  --font-*: initial;
+  --font-sans: var(--font-family-sans);
+
+  --text-*: initial;
+  --text-xs: var(--type-size-xs);
+  --text-xs--line-height: var(--type-leading-xs);
+  --text-sm: var(--type-size-sm);
+  --text-sm--line-height: var(--type-leading-sm);
+  --text-body: var(--type-size-body);
+  --text-body--line-height: var(--type-leading-body);
+  --text-base: var(--type-size-base);
+  --text-base--line-height: var(--type-leading-base);
+  --text-lg: var(--type-size-lg);
+  --text-lg--line-height: var(--type-leading-lg);
+  --text-xl: var(--type-size-xl);
+  --text-xl--line-height: var(--type-leading-xl);
+  --text-2xl: var(--type-size-2xl);
+  --text-2xl--line-height: var(--type-leading-2xl);
+  --text-3xl: var(--type-size-3xl);
+  --text-3xl--line-height: var(--type-leading-3xl);
+
+  --font-weight-*: initial;
+  --font-weight-normal: var(--type-weight-regular);
+  --font-weight-semibold: var(--type-weight-strong);
+  --font-weight-bold: var(--type-weight-bold);
+  --font-weight-extrabold: var(--type-weight-display);
+
+  --radius-*: initial;
+  --radius-sm: var(--corner-sm);
+  --radius-md: var(--corner-md);
+  --radius-control: var(--corner-control);
+  --radius-surface: var(--corner-surface);
+  --radius-tile: var(--corner-tile);
+  --radius-capture: var(--corner-capture);
+
+  --shadow-*: initial;
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+
+  --spacing: var(--space-unit);
+  --spacing-control-sm: var(--control-height-sm);
+  --spacing-control: var(--control-height);
+  --spacing-control-lg: var(--control-height-lg);
+  --spacing-gutter: var(--page-gutter);
+  --spacing-stack: var(--stack-gap);
+  --spacing-section: var(--section-gap);
+
+  --ease-*: initial;
+  --ease-standard: var(--motion-ease-standard);
+  --ease-exit: var(--motion-ease-exit);
+  --transition-duration-fast: var(--motion-fast);
+  --transition-duration-base: var(--motion-base);
+  --transition-duration-slow: var(--motion-slow);
+  --default-transition-duration: var(--motion-fast);
+  --default-transition-timing-function: var(--motion-ease-standard);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-family-sans);
+    font-size: var(--type-size-body);
+    line-height: var(--type-leading-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Density set on a subtree also has to reach its text. */
+  [data-density] {
+    font-size: var(--type-size-body);
+    line-height: var(--type-leading-body);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* One focus style for the whole app. Components must not remove it. */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* Camera and viewer are dark in both themes: mark their containers with data-stage. */
+  [data-stage] :focus-visible,
+  .yarl__root :focus-visible {
+    outline-color: var(--stage-foreground);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
+
+  .animate-in,
+  .animate-out {
+    animation-duration: 1ms !important;
+  }
+
+  .animate-pulse {
+    animation: none !important;
+  }
+}

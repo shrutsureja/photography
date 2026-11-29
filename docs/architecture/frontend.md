@@ -1,22 +1,24 @@
 # Frontend architecture
 
-Next.js App Router, TypeScript strict, Tailwind, shadcn/ui on Base UI, TanStack Query,
-react-photo-album, yet-another-react-lightbox. pnpm.
+Next.js App Router, TypeScript strict, Tailwind v4, shadcn/ui on Base UI, TanStack Query, react-photo-album,
+yet-another-react-lightbox, pnpm.
 
 ```
 apps/web/src/
-  app/e/[slug]/          guest: landing, selfie, gallery
-  app/studio/            photographer: login, events, upload, statistics
-  app/design/            living page of tokens and components (dev only)
+  app/e/[slug]/          guest: landing, selfie, gallery            (not built yet)
+  app/studio/            photographer: login, events, upload, stats (not built yet)
+  app/design/            living page of components (dev only, page.dev.tsx)
   components/ui/         shadcn components
-  components/photo/      grid, viewer, selfie capture
+  components/photo/      grid, viewer, selfie capture, download all
   features/<name>/       screens and hooks, one folder per API feature
-  lib/api/               client and generated types
+  lib/api/               client.ts and generated schema.d.ts
   styles/tokens.css      design tokens
 ```
 
-Next.js over Vite for one reason: server-rendered link previews, because the link travels by WhatsApp.
-Everything else runs in the browser against `/api`. In development Next rewrites `/api` to the local API.
-
-Phone budget for the guest landing page: under 200 KB of JavaScript compressed, usable in 3 s on slow 4G.
-Screen order: landing -> details and consent -> selfie -> results. One primary action per screen.
+- Next.js over Vite for one reason: server-rendered link previews, because the link travels by WhatsApp.
+  Everything else runs in the browser against `/api`; in development Next rewrites it to `API_PROXY_URL`.
+- All requests go through `apiRequest` in `lib/api/client.ts`. Types come from `pnpm api-types`.
+- Phone first. Guest landing budget: under 200 KB of compressed JavaScript, usable in 3 s on slow 4G. The empty
+  `/` page measured 150 KB on 2026-11-29, so load grid, viewer and camera only where they are used.
+- Screen order: landing -> details and consent -> selfie -> results. One primary action per screen.
+- Run scripts from `apps/web` (`cd apps/web && pnpm <script>`); `pnpm --dir apps/web` picks the wrong pnpm.
