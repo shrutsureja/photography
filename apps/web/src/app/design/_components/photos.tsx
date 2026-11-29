@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import { Block, Section } from '@/app/design/_components/layout';
 import { makeMockPhotos } from '@/app/design/_components/mock-photos';
+import { DownloadAll, type DownloadAllState, type DownloadSize } from '@/components/photo/download-all';
 import { PhotoGrid } from '@/components/photo/photo-grid';
 import { PhotoViewer } from '@/components/photo/photo-viewer';
 import { SelfieCapture, type SelfieRejection } from '@/components/photo/selfie-capture';
@@ -113,10 +114,49 @@ function Selfie() {
   );
 }
 
+const DOWNLOAD_STATES: readonly DownloadAllState[] = [
+  { status: 'idle' },
+  { status: 'queued', place: 3 },
+  { status: 'building', percent: 60 },
+  {
+    status: 'ready',
+    parts: [
+      { id: 'part-1', bytes: 48_000_000, photoCount: 200 },
+      { id: 'part-2', bytes: 12_000_000, photoCount: 37 },
+    ],
+  },
+  { status: 'failed' },
+  { status: 'expired' },
+];
+
+function Downloads() {
+  const [size, setSize] = useState<DownloadSize>('phone');
+
+  return (
+    <>
+      {DOWNLOAD_STATES.map((state) => (
+        <Block key={state.status} title={`Download all: ${state.status}`}>
+          <div className="max-w-sm">
+            <DownloadAll
+              state={state}
+              photoCount={237}
+              size={size}
+              onSizeChange={setSize}
+              onStart={() => toast('ZIP requested (mock)')}
+              onDownloadPart={() => toast.success('Download requested (mock)')}
+            />
+          </div>
+        </Block>
+      ))}
+    </>
+  );
+}
+
 export function PhotosSection() {
   return (
     <Section title="Photos">
       <Gallery />
+      <Downloads />
       <Selfie />
     </Section>
   );

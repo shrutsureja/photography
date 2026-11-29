@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
 
 /** Classes that freeze a pointer or keyboard state so it can be seen without interacting. */
 const FORCED_FOCUS = 'outline-3 outline-offset-2 outline-ring';
@@ -116,15 +115,6 @@ function TextFields() {
           {TEXT_STATES.map(({ name, props }) => (
             <State key={name} name={name}>
               <Input aria-label={`Input ${name}`} placeholder="Your name" {...props} />
-            </State>
-          ))}
-        </div>
-      </Block>
-      <Block title="Textarea">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {TEXT_STATES.map(({ name, props }) => (
-            <State key={name} name={name}>
-              <Textarea aria-label={`Textarea ${name}`} placeholder="Tell us what is wrong" {...props} />
             </State>
           ))}
         </div>

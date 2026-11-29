@@ -17,6 +17,8 @@ export default function config(phase: string): NextConfig {
     // Photos arrive as presigned URLs; the image optimizer must not proxy or cache them.
     images: { unoptimized: true },
     poweredByHeader: false,
+    // `next dev` would otherwise write an AGENTS.md here; the repo's CLAUDE.md and rules cover agents.
+    agentRules: false,
     // In production the reverse proxy routes /api; Next only does it for local development.
     async rewrites() {
       return isDev ? [{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }] : [];
