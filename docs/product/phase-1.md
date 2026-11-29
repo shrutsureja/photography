@@ -12,12 +12,11 @@ Anything that does not help the event or the learning is out.
 | 4 | Processing | Thumb, preview, dimensions, faces; progress visible; failures retryable | [upload](../features/upload-processing.md) |
 | 5 | Guest entry | Name, phone, consent; no OTP, no password | [events](../features/events-sharing.md) |
 | 6 | Selfie search | Camera or file; all matches, including for someone in 2,000 photos | [face search](../features/face-search.md) |
-| 7 | Gallery and download | Grid, full-screen viewer, download original | [gallery](../features/gallery-download.md) |
+| 7 | Gallery and download | Grid, full-screen viewer, download one, download all my photos as ZIP (background job) | [gallery](../features/gallery-download.md) |
 | 8 | Unlock private folders | Code for the couple, per event | [events](../features/events-sharing.md) |
 | 9 | Statistics | Funnel, photos, faces, storage, processing time, searches, downloads | [analytics](../features/analytics.md) |
 
 ## Should have: build if the above is working a full day early
-- Download all my matches as a ZIP of previews.
 - "Photos of me are missing" feedback next to "this is not me".
 - Cover photo for the event page and WhatsApp preview.
 
@@ -41,7 +40,7 @@ Downloads alone cannot measure recall: a guest does not know which photos they w
 So we hand-check 10-20 consenting guests after the event.
 
 ## Cut line
-If time runs out, cut in this order: browser upload (the CLI covers us), QR, unlock code (keep private
+If time runs out, cut in this order: browser upload (the CLI covers us), ZIP download, QR, unlock code (keep private
 folders hidden), statistics screens (keep recording; read with SQL). Never cut: consent, access checks,
 event recording.
 
@@ -50,5 +49,4 @@ event recording.
 - [ ] Rehearsal with 500+ real photos on the production server
 - [ ] Selfie flow tested from WhatsApp on one Android phone and one iPhone
 - [ ] Couple agrees in writing to face matching; deletion date agreed
-- [ ] Face model licence question answered (see [decision 0004](../decisions/0004-face-model.md))
 - [ ] Backup of originals exists somewhere other than our bucket

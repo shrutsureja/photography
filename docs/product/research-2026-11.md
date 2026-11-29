@@ -26,7 +26,7 @@ The SPDI Rules 2011 and CERT-In six-hour reporting apply now
 children already indexed from the photos. Ask a lawyer before charging.
 
 ## Face model licence
-See [decision 0004](../decisions/0004-face-model.md).
+See [decisions](../decisions.md).
 [InsightFace](https://github.com/deepinsight/insightface/blob/master/model_zoo/README.md),
 [AuraFace](https://huggingface.co/fal/AuraFace-v1),
 [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet).

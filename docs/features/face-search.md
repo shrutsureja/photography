@@ -18,7 +18,7 @@ see what a looser threshold would have shown. Tune only against hand-checked gue
 ## Engine
 `FaceEngine` port: `detect_and_embed(image) -> [Face(bbox, score, embedding)]`. Each face row stores the model
 name, and a search only compares rows of the same model. Changing model means re-indexing.
-See [decision 0004](../decisions/0004-face-model.md) for the licence problem.
+See [decisions](../decisions.md).
 
 ## Why no vector index
 Measured 2026-11-29 on pgvector 0.8.7 with 30,000 synthetic faces, one person in 1,500 photos:

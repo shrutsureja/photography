@@ -1,6 +1,6 @@
 # Sessions and ownership
 
-The boss session briefs, reviews and reports. Sub-sessions build. Two sessions running at the same time
+The boss session briefs and reports. Sub-sessions build. Two sessions running at the same time
 must not own the same path.
 
 | Stream | Owns | Needs |
