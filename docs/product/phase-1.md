@@ -32,6 +32,19 @@ One server, so this must be tiny: **under 250 MB of memory in total**, with limi
 - "Photos of me are missing" feedback next to "this is not me".
 - Cover photo for the event page and WhatsApp preview.
 
+## Noted for later (from manual testing, 2026-11-30)
+Not started. Build only when the owner asks.
+
+| # | Improvement | Today | Needed |
+|---|---|---|---|
+| 1 | Clicking a photo in the studio opens a full-screen gallery (next, previous, zoom, details, delete, move) | Opens the image file in a new tab | Web only; reuse the guest viewer component |
+| 2 | Folders by ceremony (Haldi, Mehendi, Wedding, Reception), and one password for the private ones | Studio can create many folders, and one code unlocks every private folder of the event. **Guests cannot see or filter by folder** | API: folder list for guests, only the folders the session may see. Web: folder tabs. Decide the order of folders |
+| 3 | Move photos between folders, one or many at once | Not possible; delete and upload again | API: move in bulk. Moving private to public needs a confirm, and moving to private must take effect at once in search, gallery and ZIPs |
+| 4 | Unique people: the same person in two photos counts as one | "Faces" counts every face found, so a person in 100 photos counts 100 times | Group faces by similarity per event after processing, store a person id, show "People" beside "Faces". Needs the threshold settled first. Show it as approximate |
+
+With 4 in place, the studio could show a photographer each person with their photos. That is face recognition of people who
+never consented, so it needs its own decision.
+
 ## Out
 Super admin, roles and teams, self-signup, payments, watermarks, approval workflow, video, RAW and HEIC,
 OTP, WhatsApp or email sending, native app, comments, favourites, guest uploads, multiple languages.
