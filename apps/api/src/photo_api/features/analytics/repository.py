@@ -47,7 +47,8 @@ class AnalyticsRepository:
                       AS searched,
                   count(DISTINCT visitor_id) FILTER (WHERE name = 'search_completed'
                       AND (properties->>'matches')::int > 0) AS matched,
-                  count(DISTINCT visitor_id) FILTER (WHERE name = 'download_requested') AS downloaded
+                  count(DISTINCT visitor_id) FILTER (WHERE name IN ('download_requested', 'zip_ready'))
+                      AS downloaded
                 FROM analytics_events WHERE event_id = %s
                 """,
                 (event_id,),
@@ -167,6 +168,19 @@ class AnalyticsRepository:
                 """,
                 params,
             ).fetchone()
+        with self._db.connection() as conn:
+            zips = conn.execute(
+                """
+                SELECT count(*) FILTER (WHERE name = 'zip_requested'),
+                       count(*) FILTER (WHERE name = 'zip_ready'),
+                       coalesce(sum((properties->>'bytes')::bigint)
+                                FILTER (WHERE name = 'zip_ready'), 0)::bigint
+                FROM analytics_events
+                WHERE event_id = %(event)s AND name IN ('zip_requested', 'zip_ready')
+                """,
+                params,
+            ).fetchone()
+        assert zips is not None
         assert photos is not None
         assert faces is not None
         assert downloads is not None
@@ -183,4 +197,7 @@ class AnalyticsRepository:
             ),
             downloads=downloads[0],
             download_bytes=downloads[1],
+            zip_requests=zips[0],
+            zips_ready=zips[1],
+            zip_bytes=zips[2],
         )

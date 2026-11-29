@@ -11,7 +11,7 @@ from photo_api.core.photo_urls import PhotoUrls
 from photo_api.core.ports import Storage
 from photo_api.features.analytics.models import EventName
 from photo_api.features.analytics.service import AnalyticsService
-from photo_api.features.gallery.models import Download, MatchView, PhotoView
+from photo_api.features.gallery.models import Download, MatchView, PhotoView, ZipFile
 from photo_api.features.gallery.repository import GalleryRepository
 from photo_api.features.guests.models import GuestSession
 
@@ -86,6 +86,21 @@ class GalleryService:
                 )
             )
         return Page(views, found.next_cursor)
+
+    def zip_files(self, session: GuestSession, photo_ids: list[uuid.UUID]) -> list[ZipFile]:
+        return self._repository.zip_files(
+            session.event.id,
+            session.id,
+            photo_ids,
+            unlocked=session.unlocked,
+            can_browse=session.can_browse,
+        )
+
+    def matched_ids(self, session: GuestSession, search_id: uuid.UUID) -> list[uuid.UUID]:
+        """The caller has checked that the search belongs to this session."""
+        return self._repository.matched_ids(
+            session.event.id, session.id, search_id, unlocked=session.unlocked
+        )
 
     def download(self, session: GuestSession, photo_id: uuid.UUID) -> Download:
         photo = self._repository.find_downloadable(

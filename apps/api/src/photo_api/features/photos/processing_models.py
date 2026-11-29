@@ -30,6 +30,8 @@ class ProcessedPhoto:
     taken_at: datetime | None
     bytes_preview: int
     bytes_thumb: int
+    crc_original: int
+    crc_preview: int
     faces: tuple[FaceRow, ...]
     face_model: str
     # Seconds for decode, variants and faces, plus CPU seconds over all threads.

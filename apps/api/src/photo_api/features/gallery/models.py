@@ -51,3 +51,16 @@ class Download:
     url: str
     filename: str
     expires_at: datetime
+
+
+@dataclass(frozen=True)
+class ZipFile:
+    """What a ZIP needs to know about a photo."""
+
+    id: uuid.UUID
+    filename: str
+    bytes_original: int
+    crc_original: int
+    bytes_preview: int
+    crc_preview: int
+    taken_at: datetime | None

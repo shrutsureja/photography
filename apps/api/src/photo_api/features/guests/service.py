@@ -28,12 +28,16 @@ UNLOCK_PER_SESSION = RateLimit("unlock-session", limit=5, window=timedelta(minut
 UNLOCK_PER_EVENT = RateLimit("unlock-event", limit=100, window=timedelta(minutes=15))
 
 
-class SearchHistory(Protocol):
+class SessionData(Protocol):
+    """Something another feature keeps for a session, deleted when the guest erases their data."""
+
+    def erase(self, session_id: uuid.UUID) -> None: ...
+
+
+class SearchHistory(SessionData, Protocol):
     """What guests need from the search feature."""
 
     def latest_search_id(self, session_id: uuid.UUID) -> uuid.UUID | None: ...
-
-    def erase(self, session_id: uuid.UUID) -> None: ...
 
 
 class GuestsService:
@@ -43,6 +47,7 @@ class GuestsService:
         events: EventsService,
         analytics: AnalyticsService,
         searches: SearchHistory,
+        downloads: SessionData,
         hasher: SecretHasher,
         limiter: RateLimiter,
         transactor: Transactor,
@@ -52,6 +57,7 @@ class GuestsService:
         self._events = events
         self._analytics = analytics
         self._searches = searches
+        self._downloads = downloads
         self._hasher = hasher
         self._limiter = limiter
         self._transactor = transactor
@@ -115,6 +121,17 @@ class GuestsService:
             raise UnauthorizedError
         return _session(event, record)
 
+    def session_by_id(self, session_id: uuid.UUID) -> GuestSession | None:
+        """For work done on a guest's behalf. None once the session or the event is no longer open."""
+        found = self._repository.find_session_by_id(session_id, self._clock.now())
+        if found is None:
+            return None
+        try:
+            event = self._events.published(found[0])
+        except NotFoundError:
+            return None
+        return _session(event, found[1])
+
     def last_search_id(self, session: GuestSession) -> uuid.UUID | None:
         return self._searches.latest_search_id(session.id)
 
@@ -145,6 +162,7 @@ class GuestsService:
         with self._transactor.transaction():
             self._repository.withdraw_consent(session.id, session.guest_id)
             self._searches.erase(session.id)
+            self._downloads.erase(session.id)
 
     def _require_current(self, consent_version: str) -> None:
         if consent_version != CONSENT_VERSION:

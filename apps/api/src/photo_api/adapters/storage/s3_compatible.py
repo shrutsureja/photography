@@ -5,7 +5,7 @@ classes, encryption options or POST policies, because not every provider has the
 """
 
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -20,7 +20,7 @@ from mypy_boto3_s3.client import S3Client
 
 from photo_api.core.ports import ObjectInfo, ObjectNotFoundError, PresignedUpload, StorageError
 
-_MISSING = frozenset({"404", "NoSuchKey", "NotFound"})
+_MISSING = frozenset({"404", "NoSuchKey", "NoSuchUpload", "NotFound"})
 
 
 class _SignedAtAuth(S3SigV4QueryAuth):
@@ -187,3 +187,43 @@ class S3CompatibleStorage:
         with _translated("list"):
             response = self._client.list_objects_v2(Bucket=self._bucket, Prefix=prefix, MaxKeys=limit)
         return [item["Key"] for item in response.get("Contents", []) if "Key" in item]
+
+    def stream(self, key: str, *, chunk_size: int) -> Iterator[bytes]:
+        with _translated("stream"):
+            body = self._client.get_object(Bucket=self._bucket, Key=key)["Body"]
+            try:
+                yield from body.iter_chunks(chunk_size)
+            finally:
+                body.close()
+
+    def create_multipart(self, key: str, *, content_type: str) -> str:
+        with _translated("create_multipart"):
+            response = self._client.create_multipart_upload(
+                Bucket=self._bucket, Key=key, ContentType=content_type
+            )
+        return response["UploadId"]
+
+    def upload_part(self, key: str, upload_id: str, number: int, data: bytes) -> str:
+        with _translated("upload_part"):
+            response = self._client.upload_part(
+                Bucket=self._bucket, Key=key, UploadId=upload_id, PartNumber=number, Body=data
+            )
+        return response["ETag"]
+
+    def complete_multipart(self, key: str, upload_id: str, tags: list[str]) -> None:
+        with _translated("complete_multipart"):
+            self._client.complete_multipart_upload(
+                Bucket=self._bucket,
+                Key=key,
+                UploadId=upload_id,
+                MultipartUpload={
+                    "Parts": [{"ETag": tag, "PartNumber": n} for n, tag in enumerate(tags, start=1)]
+                },
+            )
+
+    def abort_multipart(self, key: str, upload_id: str) -> None:
+        try:
+            with _translated("abort_multipart"):
+                self._client.abort_multipart_upload(Bucket=self._bucket, Key=key, UploadId=upload_id)
+        except ObjectNotFoundError:
+            return

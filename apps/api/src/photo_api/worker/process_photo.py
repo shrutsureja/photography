@@ -4,8 +4,8 @@ import hashlib
 import logging
 import time
 import uuid
+import zlib
 from dataclasses import replace
-from datetime import timedelta
 
 from photo_api.core.imaging import (
     PHOTO_MAX_PIXELS,
@@ -13,6 +13,7 @@ from photo_api.core.imaging import (
     ImageTooLargeError,
     ImageUnreadableError,
     decode_image,
+    encode_jpeg,
     encode_webp,
 )
 from photo_api.core.log_context import note_event
@@ -24,14 +25,14 @@ from photo_api.features.photos.processing_repository import ProcessingRepository
 from photo_api.logs import describe_error
 from photo_api.worker.models import ClaimedJob
 from photo_api.worker.repository import JobRepository
+from photo_api.worker.timing import MAX_ATTEMPTS, RETRY_DELAY
 
 _log = logging.getLogger(__name__)
 
-MAX_ATTEMPTS = 3
-RETRY_DELAY = timedelta(seconds=30)
-PREVIEW_SIDE = 1600
+# The preview is also what "phone size" downloads give, so it is a JPEG people can share.
+PREVIEW_SIDE = 2048
 THUMB_SIDE = 480
-_PREVIEW_QUALITY = 82
+_PREVIEW_QUALITY = 85
 _THUMB_QUALITY = 78
 _CACHE_CONTROL = "private, max-age=21600"
 
@@ -89,8 +90,8 @@ class PhotoProcessor:
 
     def _start(self, job: ClaimedJob) -> ProcessingTarget | None:
         with self._transactor.transaction():
-            purged = self._photos.lock_event_of_photo(job.photo_id)
-            target = self._photos.lock_target(job.photo_id)
+            purged = self._photos.lock_event_of_photo(job.subject_id)
+            target = self._photos.lock_target(job.subject_id)
             if purged is None or target is None or not self._jobs.lock_if_owned(job):
                 return None
             done = target.status == PhotoStatus.READY and (
@@ -109,18 +110,21 @@ class PhotoProcessor:
         started = time.perf_counter()
         decoded = self._decode(data)
         decoded_at = time.perf_counter()
-        preview = encode_webp(decoded.image, max_side=PREVIEW_SIDE, quality=_PREVIEW_QUALITY)
+        preview = encode_jpeg(decoded.image, max_side=PREVIEW_SIDE, quality=_PREVIEW_QUALITY)
         thumb = encode_webp(decoded.image, max_side=THUMB_SIDE, quality=_THUMB_QUALITY)
         encoded_at = time.perf_counter()
         faces = self._find_faces(target, decoded)
         found_at = time.perf_counter()
 
-        for variant, body in ((Variant.PREVIEW, preview), (Variant.THUMB, thumb)):
+        for variant, body, content_type in (
+            (Variant.PREVIEW, preview, "image/jpeg"),
+            (Variant.THUMB, thumb, "image/webp"),
+        ):
             try:
                 self._storage.put(
                     object_key(target.event_id, target.id, variant),
                     body,
-                    content_type="image/webp",
+                    content_type=content_type,
                     cache_control=_CACHE_CONTROL,
                 )
             except StorageError as error:
@@ -131,6 +135,8 @@ class PhotoProcessor:
             taken_at=decoded.taken_at,
             bytes_preview=len(preview),
             bytes_thumb=len(thumb),
+            crc_original=zlib.crc32(data),
+            crc_preview=zlib.crc32(preview),
             faces=faces,
             face_model=self._engine.model_name,
             timings={
@@ -200,7 +206,7 @@ class PhotoProcessor:
 
     def _record_failure(self, job: ClaimedJob, reason: FailureReason) -> None:
         with self._transactor.transaction():
-            current = self._photos.lock_target(job.photo_id)
+            current = self._photos.lock_target(job.subject_id)
             if current is None or not self._jobs.lock_if_owned(job):
                 return
             if job.attempts >= MAX_ATTEMPTS:

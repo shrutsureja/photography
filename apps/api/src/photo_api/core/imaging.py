@@ -128,13 +128,23 @@ def _to_srgb(image: Image.Image) -> Image.Image:
     return image.convert("RGB")
 
 
-def encode_webp(image: Image.Image, *, max_side: int, quality: int) -> bytes:
-    """A resized WebP copy that carries no metadata, so no GPS position or camera details."""
+def _resized(image: Image.Image, max_side: int) -> Image.Image:
+    """A smaller copy with no metadata, so no GPS position or camera details."""
     resized = image.copy()
     resized.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
     # A fresh image has an empty info dictionary, which Pillow would otherwise copy from.
     clean = Image.new("RGB", resized.size)
     clean.paste(resized)
+    return clean
+
+
+def encode_webp(image: Image.Image, *, max_side: int, quality: int) -> bytes:
     buffer = io.BytesIO()
-    clean.save(buffer, "WEBP", quality=quality, method=4)
+    _resized(image, max_side).save(buffer, "WEBP", quality=quality, method=4)
+    return buffer.getvalue()
+
+
+def encode_jpeg(image: Image.Image, *, max_side: int, quality: int) -> bytes:
+    buffer = io.BytesIO()
+    _resized(image, max_side).save(buffer, "JPEG", quality=quality, optimize=True, progressive=True)
     return buffer.getvalue()

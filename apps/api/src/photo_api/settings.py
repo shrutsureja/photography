@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     # Selfies matched at once. Each needs memory: see docs/decisions.md.
     face_concurrency: int = Field(default=2, ge=1)
     face_provider: str = "auto"
+    # ZIP downloads one worker builds at once.
+    zip_concurrency: int = Field(default=3, ge=1, le=16)
     max_image_side: int = Field(default=2000, ge=320)
     det_size: int = Field(default=640, ge=160)
 

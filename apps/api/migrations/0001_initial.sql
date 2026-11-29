@@ -54,6 +54,9 @@ CREATE TABLE photos (
     bytes_original bigint NOT NULL CHECK (bytes_original > 0),
     bytes_preview  bigint,
     bytes_thumb    bigint,
+    -- Recorded while processing so a ZIP can be streamed without reading a file twice.
+    crc_original   bigint,
+    crc_preview    bigint,
     face_count     integer,
     face_model     text,
     timings        jsonb,
@@ -159,10 +162,37 @@ CREATE TABLE match_feedback (
 );
 CREATE INDEX match_feedback_photo_idx ON match_feedback (photo_id);
 
+-- A ZIP a guest asked for. The files live in the bucket for 48 hours.
+CREATE TABLE downloads (
+    id          uuid PRIMARY KEY,
+    event_id    uuid NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+    -- Null once the session is gone; the worker then deletes the files.
+    session_id  uuid REFERENCES sessions (id) ON DELETE SET NULL,
+    quality     text NOT NULL CHECK (quality IN ('phone', 'original')),
+    fingerprint text NOT NULL,
+    photo_ids   uuid[] NOT NULL,
+    status      text NOT NULL DEFAULT 'queued'
+                CHECK (status IN ('queued', 'building', 'ready', 'failed', 'expired')),
+    bytes       bigint NOT NULL,
+    built_bytes bigint NOT NULL DEFAULT 0,
+    -- Every object and multipart upload ever started, until it is deleted.
+    parts       jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    ready_at    timestamptz,
+    expires_at  timestamptz
+);
+CREATE INDEX downloads_event_idx ON downloads (event_id);
+CREATE INDEX downloads_session_idx ON downloads (session_id, fingerprint);
+CREATE UNIQUE INDEX downloads_one_active_idx ON downloads (session_id)
+    WHERE status IN ('queued', 'building');
+
 CREATE TABLE jobs (
     id          uuid PRIMARY KEY,
-    kind        text NOT NULL CHECK (kind IN ('process_photo')),
-    photo_id    uuid NOT NULL REFERENCES photos (id) ON DELETE CASCADE,
+    kind        text NOT NULL CHECK (kind IN ('process_photo', 'build_zip')),
+    photo_id    uuid REFERENCES photos (id) ON DELETE CASCADE,
+    download_id uuid REFERENCES downloads (id) ON DELETE CASCADE,
+    -- Lower runs first within a kind. ZIP jobs use their size in bytes.
+    priority    bigint NOT NULL DEFAULT 0,
     status      text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed')),
     -- Also the fencing token: a worker may only finish the attempt it claimed.
     attempts    integer NOT NULL DEFAULT 0,
@@ -170,11 +200,16 @@ CREATE TABLE jobs (
     lease_until timestamptz,
     last_error  text,
     created_at  timestamptz NOT NULL DEFAULT now(),
-    finished_at timestamptz
+    finished_at timestamptz,
+    CHECK ((kind = 'process_photo' AND photo_id IS NOT NULL AND download_id IS NULL)
+        OR (kind = 'build_zip' AND download_id IS NOT NULL AND photo_id IS NULL))
 );
 CREATE INDEX jobs_photo_idx ON jobs (photo_id);
-CREATE INDEX jobs_claim_idx ON jobs (run_after) WHERE status IN ('queued', 'running');
+CREATE INDEX jobs_download_idx ON jobs (download_id);
+CREATE INDEX jobs_claim_idx ON jobs (kind, priority, run_after) WHERE status IN ('queued', 'running');
 CREATE UNIQUE INDEX jobs_one_active_idx ON jobs (kind, photo_id) WHERE status IN ('queued', 'running');
+CREATE UNIQUE INDEX jobs_one_active_zip_idx ON jobs (kind, download_id)
+    WHERE status IN ('queued', 'running');
 
 CREATE TABLE analytics_events (
     id         uuid PRIMARY KEY,

@@ -159,13 +159,13 @@ class SearchService:
         raise SelfieRejectedError(reason)
 
     def matches(self, session: GuestSession, search_id: uuid.UUID, page: PageRequest) -> Page[MatchView]:
-        self._require_own(session, search_id)
+        self.require_own(session, search_id)
         return self._gallery.matches(session, search_id, page)
 
     def feedback(
         self, session: GuestSession, search_id: uuid.UUID, verdict: Verdict, photo_id: uuid.UUID | None
     ) -> None:
-        self._require_own(session, search_id)
+        self.require_own(session, search_id)
         if (verdict is Verdict.NOT_ME) != (photo_id is not None):
             raise InvalidInputError("`not_me` needs a photo_id and `missing_photos` takes none.")
         with self._transactor.transaction():
@@ -185,6 +185,6 @@ class SearchService:
     def erase(self, session_id: uuid.UUID) -> None:
         self._repository.erase(session_id)
 
-    def _require_own(self, session: GuestSession, search_id: uuid.UUID) -> None:
+    def require_own(self, session: GuestSession, search_id: uuid.UUID) -> None:
         if not self._repository.is_completed_search_of(search_id, session.id):
             raise NotFoundError

@@ -14,6 +14,8 @@ class EventName(StrEnum):
     SELFIE_REJECTED = "selfie_rejected"
     SEARCH_COMPLETED = "search_completed"
     DOWNLOAD_REQUESTED = "download_requested"
+    ZIP_REQUESTED = "zip_requested"
+    ZIP_READY = "zip_ready"
     MATCH_REJECTED = "match_rejected"
     UNLOCK_SUCCEEDED = "unlock_succeeded"
     UNLOCK_FAILED = "unlock_failed"
@@ -102,6 +104,9 @@ class Cost:
     upload_to_searchable_seconds: Percentiles
     downloads: int
     download_bytes: int
+    zip_requests: int
+    zips_ready: int
+    zip_bytes: int
 
 
 @dataclass(frozen=True)

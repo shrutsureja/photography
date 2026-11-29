@@ -81,7 +81,8 @@ class ProcessingRepository:
                 """
                 UPDATE photos SET status = 'ready', error = NULL, width = %(width)s, height = %(height)s,
                     taken_at = %(taken_at)s, bytes_preview = %(bytes_preview)s,
-                    bytes_thumb = %(bytes_thumb)s, face_count = %(face_count)s,
+                    bytes_thumb = %(bytes_thumb)s, crc_original = %(crc_original)s,
+                    crc_preview = %(crc_preview)s, face_count = %(face_count)s,
                     face_model = %(face_model)s, timings = %(timings)s,
                     ready_at = coalesce(ready_at, now())
                 WHERE id = %(id)s
@@ -93,6 +94,8 @@ class ProcessingRepository:
                     "taken_at": result.taken_at,
                     "bytes_preview": result.bytes_preview,
                     "bytes_thumb": result.bytes_thumb,
+                    "crc_original": result.crc_original,
+                    "crc_preview": result.crc_preview,
                     "face_count": len(result.faces),
                     "face_model": result.face_model,
                     "timings": Jsonb(result.timings),

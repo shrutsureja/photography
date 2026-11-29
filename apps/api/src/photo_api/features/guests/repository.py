@@ -74,6 +74,20 @@ class GuestRepository:
             )
             return cursor.fetchone()
 
+    def find_session_by_id(self, session_id: uuid.UUID, now: datetime) -> tuple[str, SessionRecord] | None:
+        """The event's slug and the session, while it has not expired."""
+        with self._db.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT e.slug, s.id, s.guest_id, s.guest_name, s.visitor_id, s.consent_version,
+                       s.unlocked_at IS NOT NULL AND s.unlock_version IS NOT DISTINCT FROM e.unlock_version
+                FROM sessions s JOIN events e ON e.id = s.event_id
+                WHERE s.id = %s AND s.kind = 'guest' AND s.expires_at > %s
+                """,
+                (session_id, now),
+            ).fetchone()
+        return None if row is None else (row[0], SessionRecord(*row[1:]))
+
     def give_consent(self, session_id: uuid.UUID, guest_id: uuid.UUID, version: str, now: datetime) -> None:
         with self._db.connection() as conn:
             conn.execute(

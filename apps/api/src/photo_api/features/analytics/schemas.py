@@ -106,6 +106,9 @@ class Cost(_FromRecord):
     upload_to_searchable_seconds: Percentiles
     downloads: int
     download_bytes: int
+    zip_requests: int
+    zips_ready: int
+    zip_bytes: int
 
 
 class Stats(_FromRecord):

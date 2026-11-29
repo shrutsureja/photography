@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from photo_api.container import Container, build_container
 from photo_api.core.errors import DomainError, InvalidInputError
+from photo_api.core.jobs import JobKind
 from photo_api.db import migrate
 from photo_api.doctor import run_checks
 from photo_api.logs import configure_logging
@@ -130,7 +131,8 @@ def _reindex(args: argparse.Namespace, container: Container) -> int:
     return 0
 
 
-def _worker(_: argparse.Namespace, container: Container) -> int:
+def _worker(args: argparse.Namespace, container: Container) -> int:
+    kinds = [JobKind(kind) for kind in args.kinds]
     stop = threading.Event()
 
     def request_stop(_signal: int, _frame: FrameType | None) -> None:
@@ -138,10 +140,12 @@ def _worker(_: argparse.Namespace, container: Container) -> int:
 
     for received in (signal.SIGINT, signal.SIGTERM):
         signal.signal(received, request_stop)
-    # Load now so a missing model stops the worker at start instead of failing every photo.
-    container.face_engine.load()
-    _log.info("worker ready, face model %s", container.face_engine.model_name)
-    container.worker.run_forever(stop)
+    if JobKind.PROCESS_PHOTO in kinds:
+        # Load now so a missing model stops the worker at start instead of failing every photo.
+        container.face_engine.load()
+        _log.info("face model %s loaded", container.face_engine.model_name)
+    _log.info("worker ready for %s", " and ".join(kinds))
+    container.worker.run_forever(stop, kinds)
     _log.info("worker stopped")
     return 0
 
@@ -190,7 +194,15 @@ def build_parser() -> argparse.ArgumentParser:
     reindex.add_argument("--event", help="the event's slug; all events when left out")
     reindex.set_defaults(run=_with_container(_reindex))
 
-    worker = commands.add_parser("worker", help="process uploaded photos until stopped")
+    worker = commands.add_parser("worker", help="process photos and build ZIPs until stopped")
+    every_kind = [kind.value for kind in JobKind]
+    worker.add_argument(
+        "--kinds",
+        nargs="+",
+        choices=every_kind,
+        default=every_kind,
+        help="the jobs this worker takes; all of them when left out",
+    )
     worker.set_defaults(run=_with_container(_worker))
 
     doctor = commands.add_parser("doctor", help="check database, bucket, presigned URLs and face model")

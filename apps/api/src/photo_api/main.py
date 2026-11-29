@@ -12,6 +12,7 @@ from fastapi.routing import APIRoute
 from photo_api.container import Container, build_container
 from photo_api.features.analytics import router as analytics
 from photo_api.features.auth import router as auth
+from photo_api.features.downloads import router as downloads
 from photo_api.features.events import router as events
 from photo_api.features.gallery import router as gallery
 from photo_api.features.guests import router as guests
@@ -86,7 +87,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     errors: dict[int | str, dict[str, Any]] = {"4XX": {"model": ErrorResponse}}
     api = APIRouter(prefix=API_PREFIX, responses=errors)
     api.include_router(health.router)
-    for feature in (auth, events, photos, guests, search, gallery, analytics, ops):
+    for feature in (auth, events, photos, guests, search, gallery, downloads, analytics, ops):
         api.include_router(feature.router)
     app.include_router(api)
     return app

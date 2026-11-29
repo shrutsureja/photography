@@ -12,10 +12,11 @@ from harness import Guest, Studio, World, ok, person
 from PIL import Image
 
 from images import ASHA, BILAL, Patch, picture, selfie
+from photo_api.core.jobs import JobKind
 from photo_api.core.ports import Face, StorageError
-from photo_api.worker.loop import LEASE
 from photo_api.worker.models import ClaimedJob
 from photo_api.worker.process_photo import PhotoProcessor
+from photo_api.worker.timing import LEASE
 
 
 @pytest.fixture
@@ -52,7 +53,7 @@ def _snapshot(world: World, db: psycopg.Connection[tuple[object, ...]]) -> tuple
 
 
 def _processor(world: World) -> PhotoProcessor:
-    return world.container.worker._processor  # pyright: ignore[reportPrivateUsage]
+    return world.container.processor
 
 
 def _claim(world: World) -> ClaimedJob:
@@ -81,10 +82,11 @@ def test_processing_writes_variants_dimensions_faces_and_timings(
     assert photo["taken_at"] == "2026-12-01T13:45:30Z"
     prefix = f"events/{event['id']}/{photo_id}"
     assert sorted(world.storage.objects) == [f"{prefix}/{name}" for name in ("original", "preview", "thumb")]
-    for name, side in (("preview", 1600), ("thumb", 480)):
+    variants = (("preview", 2048, "JPEG", "image/jpeg"), ("thumb", 480, "WEBP", "image/webp"))
+    for name, side, image_format, content_type in variants:
         stored = world.storage.objects[f"{prefix}/{name}"]
         copy = Image.open(io.BytesIO(stored.data))
-        assert (copy.format, max(copy.size), stored.content_type) == ("WEBP", side, "image/webp")
+        assert (copy.format, max(copy.size), stored.content_type) == (image_format, side, content_type)
         assert dict(copy.getexif()) == {}
     boxes = db.execute("SELECT bbox FROM faces").fetchall()
     assert all(0 <= value <= 1 for row in boxes for value in row[0])  # pyright: ignore
@@ -332,7 +334,7 @@ def test_the_loop_stops_when_asked_and_survives_errors(world: World, monkeypatch
     stop = threading.Event()
     calls: list[int] = []
 
-    def flaky(_lease: timedelta) -> None:
+    def flaky(_lease: timedelta, _kinds: object) -> None:
         calls.append(1)
         if len(calls) == 1:
             raise ConnectionError("database restarting")
@@ -345,7 +347,7 @@ def test_the_loop_stops_when_asked_and_survives_errors(world: World, monkeypatch
 
     monkeypatch.setattr(stop, "wait", no_pause)
 
-    world.container.worker.run_forever(stop)
+    world.container.worker.run_forever(stop, [JobKind.PROCESS_PHOTO])
 
     assert len(calls) == 2
 

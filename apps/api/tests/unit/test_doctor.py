@@ -35,6 +35,8 @@ def test_doctor_reports_each_part_and_cleans_up(monkeypatch: pytest.MonkeyPatch)
     assert not results["database"].ok
     assert "refused" in results["database"].detail
     assert results["bucket"].ok, results["bucket"].detail
+    assert results["multipart"].ok, results["multipart"].detail
     assert results["presigned URLs"].ok, results["presigned URLs"].detail
     assert results["face model"].ok
     assert storage.objects == {}
+    assert storage.uploads == {}

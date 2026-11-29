@@ -1,5 +1,6 @@
 """The seams that exist because what is behind them will be swapped, plus the transaction boundary."""
 
+from collections.abc import Iterator
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -62,6 +63,24 @@ class Storage(Protocol):
         ...
 
     def list_keys(self, prefix: str, *, limit: int) -> list[str]: ...
+
+    def stream(self, key: str, *, chunk_size: int) -> Iterator[bytes]:
+        """The object's bytes in pieces, so a large one never sits whole in memory."""
+        ...
+
+    def create_multipart(self, key: str, *, content_type: str) -> str:
+        """Starts an upload sent in parts and returns its id."""
+        ...
+
+    def upload_part(self, key: str, upload_id: str, number: int, data: bytes) -> str:
+        """Parts count from 1. All but the last must be the same size, 5 MB or more. Returns a tag."""
+        ...
+
+    def complete_multipart(self, key: str, upload_id: str, tags: list[str]) -> None: ...
+
+    def abort_multipart(self, key: str, upload_id: str) -> None:
+        """Succeeds when the upload is already finished or gone."""
+        ...
 
 
 EMBEDDING_SIZE = 512

@@ -1,11 +1,13 @@
 """The job queue, in Postgres."""
 
 import uuid
+from collections.abc import Sequence
 from datetime import timedelta
 
 from psycopg.rows import class_row
 
 from photo_api.core.ids import new_id
+from photo_api.core.jobs import JobKind
 from photo_api.db.database import Database
 from photo_api.worker.models import ClaimedJob
 
@@ -24,23 +26,59 @@ class JobRepository:
                 (new_id(), photo_id),
             )
 
-    def claim(self, lease: timedelta) -> ClaimedJob | None:
-        """The oldest runnable job, including one whose worker stopped renewing its lease."""
+    def enqueue_zip(self, download_id: uuid.UUID, size: int) -> None:
+        with self._db.connection() as conn:
+            conn.execute(
+                "INSERT INTO jobs (id, kind, download_id, priority) VALUES (%s, 'build_zip', %s, %s)",
+                (new_id(), download_id, size),
+            )
+
+    def claim(self, lease: timedelta, kinds: Sequence[JobKind] = tuple(JobKind)) -> ClaimedJob | None:
+        """The next runnable job of these kinds, including one whose worker stopped renewing its lease."""
         with self._db.connection() as conn, conn.cursor(row_factory=class_row(ClaimedJob)) as cursor:
             cursor.execute(
                 """
-                UPDATE jobs SET status = 'running', attempts = attempts + 1, lease_until = now() + %s
+                UPDATE jobs SET status = 'running', attempts = attempts + 1, lease_until = now() + %(lease)s
                 WHERE id = (
                     SELECT id FROM jobs
-                    WHERE (status = 'queued' AND run_after <= now())
-                       OR (status = 'running' AND lease_until < now())
-                    ORDER BY run_after, created_at
+                    WHERE kind = ANY(%(kinds)s)
+                      AND ((status = 'queued' AND run_after <= now())
+                           OR (status = 'running' AND lease_until < now()))
+                    ORDER BY priority, run_after, created_at
                     FOR UPDATE SKIP LOCKED LIMIT 1)
-                RETURNING id, photo_id, attempts
+                RETURNING id, kind, coalesce(photo_id, download_id) AS subject_id, attempts
                 """,
-                (lease,),
+                {"lease": lease, "kinds": [kind.value for kind in kinds]},
             )
             return cursor.fetchone()
+
+    def renew(self, job: ClaimedJob, lease: timedelta) -> bool:
+        """Extends a long job's lease. False means another worker has claimed it since."""
+        with self._db.connection() as conn:
+            result = conn.execute(
+                """
+                UPDATE jobs SET lease_until = now() + %s
+                WHERE id = %s AND status = 'running' AND attempts = %s
+                """,
+                (lease, job.id, job.attempts),
+            )
+        return result.rowcount == 1
+
+    def zip_queue_position(self, download_id: uuid.UUID) -> int:
+        """1 for the next ZIP to be built."""
+        with self._db.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT 1 + count(*) FROM jobs j
+                JOIN jobs mine ON mine.download_id = %s AND mine.status = 'queued'
+                WHERE j.kind = 'build_zip' AND j.status = 'queued'
+                  AND (j.priority, j.run_after, j.created_at)
+                      < (mine.priority, mine.run_after, mine.created_at)
+                """,
+                (download_id,),
+            ).fetchone()
+        assert row is not None
+        return row[0]
 
     def lock_if_owned(self, job: ClaimedJob) -> bool:
         """Call inside a transaction. False means another worker has claimed the job since."""

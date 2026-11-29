@@ -6,6 +6,7 @@ from photo_api.adapters.face.fake import FakeFaceEngine
 from photo_api.adapters.face.insightface import InsightFaceEngine
 from photo_api.adapters.storage.s3_compatible import S3CompatibleStorage
 from photo_api.core.clock import Clock, SystemClock
+from photo_api.core.jobs import JobKind
 from photo_api.core.photo_urls import PhotoUrls
 from photo_api.core.ports import FaceEngine, Storage
 from photo_api.core.rate_limit import RateLimiter
@@ -17,6 +18,9 @@ from photo_api.features.analytics.repository import AnalyticsRepository
 from photo_api.features.analytics.service import AnalyticsService
 from photo_api.features.auth.repository import AuthRepository
 from photo_api.features.auth.service import AuthService
+from photo_api.features.downloads.files import SessionDownloads
+from photo_api.features.downloads.repository import DownloadRepository
+from photo_api.features.downloads.service import DownloadsService
 from photo_api.features.events.admin import EventAdminService
 from photo_api.features.events.admin_repository import EventAdminRepository
 from photo_api.features.events.repository import EventRepository
@@ -34,6 +38,7 @@ from photo_api.features.photos.service import PhotosService
 from photo_api.features.search.repository import SearchRepository
 from photo_api.features.search.service import SearchService
 from photo_api.settings import FaceEngineName, Settings
+from photo_api.worker.build_zip import ZipBuilder
 from photo_api.worker.loop import Worker
 from photo_api.worker.process_photo import PhotoProcessor
 from photo_api.worker.repository import JobRepository
@@ -53,12 +58,15 @@ class Container:
     photos: PhotosService
     ingest: Ingest
     jobs: JobRepository
+    processor: PhotoProcessor
     worker: Worker
     guests: GuestsService
     gallery: GalleryService
     search: SearchService
     analytics: AnalyticsService
     ops: OpsService
+    downloads: DownloadsService
+    zip_builder: ZipBuilder
 
     def close(self) -> None:
         self.db.close()
@@ -116,7 +124,28 @@ def build_container(
     search = SearchService(
         SearchRepository(db), engine, gallery, analytics, db, decode_side=settings.max_image_side
     )
-    guests = GuestsService(GuestRepository(db), events, analytics, search, hasher, limiter, db, clock)
+    download_repository = DownloadRepository(db)
+    guests = GuestsService(
+        GuestRepository(db),
+        events,
+        analytics,
+        search,
+        SessionDownloads(download_repository),
+        hasher,
+        limiter,
+        db,
+        clock,
+    )
+    downloads = DownloadsService(download_repository, gallery, search, analytics, jobs, storage, db, clock)
+    zip_builder = ZipBuilder(
+        download_repository, downloads, jobs, guests, gallery, analytics, storage, db, clock
+    )
+    worker = Worker(
+        jobs,
+        {JobKind.PROCESS_PHOTO: processor.run, JobKind.BUILD_ZIP: zip_builder.run},
+        clean_up=downloads.clean_up,
+        zip_concurrency=settings.zip_concurrency,
+    )
     return Container(
         settings=settings,
         clock=clock,
@@ -130,10 +159,13 @@ def build_container(
         photos=photos,
         ingest=Ingest(photos, storage),
         jobs=jobs,
-        worker=Worker(jobs, processor),
+        processor=processor,
+        worker=worker,
         guests=guests,
         gallery=gallery,
         search=search,
         analytics=analytics,
         ops=OpsService(OpsRepository(db)),
+        downloads=downloads,
+        zip_builder=zip_builder,
     )

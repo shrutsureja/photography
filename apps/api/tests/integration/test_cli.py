@@ -10,6 +10,7 @@ from harness import Guest, Studio, World, ok, person
 
 from images import ASHA, BILAL, selfie
 from photo_api import cli
+from photo_api.adapters.face.fake import FakeFaceEngine
 from photo_api.container import Container, build_container
 from photo_api.core.ports import StorageError
 from photo_api.settings import Settings
@@ -147,14 +148,16 @@ def test_reindex_queues_ready_photos(studio: Studio, capsys: pytest.CaptureFixtu
 def test_worker_loads_the_model_then_runs(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def return_at_once(_worker: Worker, _stop: threading.Event) -> None:
+    def return_at_once(_worker: Worker, _stop: threading.Event, _kinds: object) -> None:
         return None
 
     monkeypatch.setattr(Worker, "run_forever", return_at_once)
 
     assert cli.main(["worker"]) == 0
 
-    assert '"message": "worker ready, face model fake-patches"' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert '"message": "face model fake-patches loaded"' in out
+    assert '"message": "worker ready for process_photo and build_zip"' in out
 
 
 def test_openapi_needs_no_environment(
@@ -190,3 +193,25 @@ def test_the_generated_routes_are_exactly_the_contract(capsys: pytest.CaptureFix
     }
 
     assert generated == documented
+
+
+def test_a_zip_only_worker_does_not_load_the_face_model(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taken: list[object] = []
+
+    def record(_worker: Worker, _stop: threading.Event, kinds: object) -> None:
+        taken.append(kinds)
+
+    def refuse(_engine: FakeFaceEngine) -> None:
+        raise AssertionError("loaded")
+
+    monkeypatch.setattr(Worker, "run_forever", record)
+    monkeypatch.setattr(FakeFaceEngine, "load", refuse)
+
+    assert cli.main(["worker", "--kinds", "build_zip"]) == 0
+    with pytest.raises(SystemExit):
+        cli.main(["worker", "--kinds", "build_video"])
+
+    assert taken == [["build_zip"]]
+    assert "worker ready for build_zip" in capsys.readouterr().out

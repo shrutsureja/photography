@@ -8,7 +8,7 @@ from psycopg.rows import class_row
 
 from photo_api.db.database import Database
 from photo_api.db.sql import FOLDER_VISIBLE
-from photo_api.features.gallery.models import DownloadCandidate, MatchRow, PhotoRow
+from photo_api.features.gallery.models import DownloadCandidate, MatchRow, PhotoRow, ZipFile
 
 # A photo of this event that is processed and in a folder the session may open.
 _REACHABLE: LiteralString = " p.event_id = %(event)s AND p.status = 'ready' AND " + FOLDER_VISIBLE + " "
@@ -151,3 +151,55 @@ class GalleryRepository:
                 },
             )
             return cursor.fetchone()
+
+    def zip_files(
+        self,
+        event_id: uuid.UUID,
+        session_id: uuid.UUID,
+        photo_ids: list[uuid.UUID],
+        *,
+        unlocked: bool,
+        can_browse: bool,
+    ) -> list[ZipFile]:
+        """Those of the given photos this session may see, in capture order."""
+        with self._db.connection() as conn, conn.cursor(row_factory=class_row(ZipFile)) as cursor:
+            cursor.execute(
+                """
+                SELECT p.id, p.filename, p.bytes_original, p.crc_original, p.bytes_preview, p.crc_preview,
+                       p.taken_at
+                FROM photos p JOIN folders fo ON fo.id = p.folder_id
+                WHERE p.id = ANY(%(photos)s) AND """
+                + _REACHABLE
+                + " AND (%(can_browse)s OR "
+                + _OWN
+                + """)
+                ORDER BY coalesce(p.taken_at, p.created_at), p.id
+                """,
+                {
+                    "event": event_id,
+                    "session": session_id,
+                    "photos": photo_ids,
+                    "unlocked": unlocked,
+                    "can_browse": can_browse,
+                },
+            )
+            return cursor.fetchall()
+
+    def matched_ids(
+        self, event_id: uuid.UUID, session_id: uuid.UUID, search_id: uuid.UUID, *, unlocked: bool
+    ) -> list[uuid.UUID]:
+        """Every result of one of the session's searches that it can see now."""
+        with self._db.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT p.id FROM search_matches m
+                JOIN searches s ON s.id = m.search_id
+                JOIN photos p ON p.id = m.photo_id
+                JOIN folders fo ON fo.id = p.folder_id
+                WHERE m.search_id = %(search)s AND s.session_id = %(session)s AND m.shown AND """
+                + _REACHABLE
+                + " AND "
+                + _NOT_REJECTED,
+                {"event": event_id, "session": session_id, "search": search_id, "unlocked": unlocked},
+            ).fetchall()
+        return [row[0] for row in rows]

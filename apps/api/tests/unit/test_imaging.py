@@ -12,6 +12,7 @@ from photo_api.core.imaging import (
     ImageTooLargeError,
     ImageUnreadableError,
     decode_image,
+    encode_jpeg,
     encode_webp,
 )
 
@@ -94,5 +95,16 @@ def test_variants_carry_no_metadata() -> None:
     decoded = decode_image(data, max_pixels=SELFIE_MAX_PIXELS)
     copy = Image.open(io.BytesIO(encode_webp(decoded.image, max_side=480, quality=80)))
 
+    assert dict(copy.getexif()) == {}
+    assert not {"exif", "xmp", "icc_profile"} & set(copy.info)
+
+
+def test_jpeg_previews_carry_no_metadata() -> None:
+    data = picture(Patch(ASHA), taken="2026:12:01 18:30:00", orientation=3, gps=True)
+
+    decoded = decode_image(data, max_pixels=SELFIE_MAX_PIXELS)
+    copy = Image.open(io.BytesIO(encode_jpeg(decoded.image, max_side=400, quality=85)))
+
+    assert (copy.format, max(copy.size)) == ("JPEG", 400)
     assert dict(copy.getexif()) == {}
     assert not {"exif", "xmp", "icc_profile"} & set(copy.info)

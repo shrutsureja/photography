@@ -1,6 +1,8 @@
 """In-memory storage for tests. Signed URLs are readable stand-ins that no server answers."""
 
 import threading
+import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from urllib.parse import quote, urlencode
@@ -19,6 +21,8 @@ class MemoryStorage:
     def __init__(self, bucket: str = "memory") -> None:
         self.bucket = bucket
         self.objects: dict[str, StoredObject] = {}
+        # Unfinished multipart uploads: id -> key, content type and the parts so far.
+        self.uploads: dict[str, tuple[str, str, dict[int, bytes]]] = {}
         self._lock = threading.Lock()
 
     def presign_put(self, key: str, *, content_type: str, expires_in: timedelta) -> PresignedUpload:
@@ -61,6 +65,37 @@ class MemoryStorage:
     def list_keys(self, prefix: str, *, limit: int) -> list[str]:
         with self._lock:
             return sorted(key for key in self.objects if key.startswith(prefix))[:limit]
+
+    def stream(self, key: str, *, chunk_size: int) -> Iterator[bytes]:
+        data = self.get(key)
+        for start in range(0, len(data), chunk_size):
+            yield data[start : start + chunk_size]
+
+    def create_multipart(self, key: str, *, content_type: str) -> str:
+        upload_id = uuid.uuid4().hex
+        with self._lock:
+            self.uploads[upload_id] = (key, content_type, {})
+        return upload_id
+
+    def upload_part(self, key: str, upload_id: str, number: int, data: bytes) -> str:
+        with self._lock:
+            if upload_id not in self.uploads or self.uploads[upload_id][0] != key:
+                raise ObjectNotFoundError("upload_part")
+            self.uploads[upload_id][2][number] = data
+        return f"tag-{number}"
+
+    def complete_multipart(self, key: str, upload_id: str, tags: list[str]) -> None:
+        with self._lock:
+            if upload_id not in self.uploads or self.uploads[upload_id][0] != key:
+                raise ObjectNotFoundError("complete_multipart")
+            _, content_type, parts = self.uploads.pop(upload_id)
+            data = b"".join(parts[number] for number in range(1, len(tags) + 1))
+            self.objects[key] = StoredObject(data, content_type, None)
+
+    def abort_multipart(self, key: str, upload_id: str) -> None:
+        with self._lock:
+            if upload_id in self.uploads and self.uploads[upload_id][0] == key:
+                del self.uploads[upload_id]
 
     def _url(self, key: str, query: str) -> str:
         return f"memory://{self.bucket}/{quote(key)}?{query}"

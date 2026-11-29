@@ -129,3 +129,28 @@ def test_doctor_passes_its_bucket_checks(endpoint: str, database_url: str) -> No
         container.close()
 
     assert [(r.name, r.detail) for r in results if not r.ok] == []
+
+
+def test_multipart_upload_stream_and_abort(storage: S3CompatibleStorage) -> None:
+    key = f"events/{uuid.uuid4()}/downloads/file"
+    piece = 5 * 1024 * 1024
+    pieces = [b"a" * piece, b"b" * piece, b"tail"]
+
+    upload_id = storage.create_multipart(key, content_type="application/zip")
+    tags = [storage.upload_part(key, upload_id, n, data) for n, data in enumerate(pieces, start=1)]
+    storage.complete_multipart(key, upload_id, tags)
+
+    info = storage.head(key)
+    assert info is not None
+    assert (info.size, info.content_type) == (2 * piece + 4, "application/zip")
+    assert b"".join(storage.stream(key, chunk_size=256 * 1024)) == b"".join(pieces)
+    storage.abort_multipart(key, upload_id)
+
+    abandoned = storage.create_multipart(key + "-2", content_type="application/zip")
+    storage.upload_part(key + "-2", abandoned, 1, b"x" * piece)
+    storage.abort_multipart(key + "-2", abandoned)
+    storage.abort_multipart(key + "-2", abandoned)
+    assert storage.head(key + "-2") is None
+    with pytest.raises(ObjectNotFoundError):
+        list(storage.stream(key + "-2", chunk_size=1024))
+    storage.delete(key)

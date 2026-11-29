@@ -68,6 +68,22 @@ def _check_bucket(container: Container, key: str) -> str:
     return "write, read, list and delete work"
 
 
+def _check_multipart(container: Container, key: str) -> str:
+    """What ZIP downloads need. R2 and S3 differ from local servers here, so try the real bucket."""
+    storage = container.storage
+    upload_id = storage.create_multipart(key, content_type="application/zip")
+    try:
+        tag = storage.upload_part(key, upload_id, 1, _PAYLOAD)
+        storage.complete_multipart(key, upload_id, [tag])
+        _expect(b"".join(storage.stream(key, chunk_size=4)) == _PAYLOAD, "streaming returned different bytes")
+        abandoned = storage.create_multipart(key, content_type="application/zip")
+        storage.abort_multipart(key, abandoned)
+    finally:
+        storage.abort_multipart(key, upload_id)
+        storage.delete(key)
+    return "multipart upload, abort and streaming work"
+
+
 def _check_presigned(container: Container, key: str, fetch: Fetch) -> str:
     storage = container.storage
     upload = storage.presign_put(key, content_type="text/plain", expires_in=_URL_LIFETIME)
@@ -104,6 +120,7 @@ def run_checks(container: Container, fetch: Fetch = http_fetch) -> list[CheckRes
     checks: list[tuple[str, Callable[[], str]]] = [
         ("database", lambda: _check_database(container)),
         ("bucket", lambda: _check_bucket(container, key)),
+        ("multipart", lambda: _check_multipart(container, f"{key}-multipart")),
         ("presigned URLs", lambda: _check_presigned(container, f"{key}-signed", fetch)),
         ("face model", lambda: _check_face_model(container)),
     ]
