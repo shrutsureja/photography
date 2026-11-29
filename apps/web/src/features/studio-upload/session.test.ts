@@ -101,6 +101,26 @@ describe('resuming by choosing the same files again', () => {
   });
 });
 
+describe('cancelling', () => {
+  it('reports every file that arrived, at most 100 to a request', async () => {
+    const api = server();
+    const complete = api.deps.complete;
+    const reported: string[][] = [];
+    api.deps.complete = (ids) => {
+      reported.push(ids);
+      // The first report hangs, so arrived files pile up behind it.
+      return reported.length === 1 ? new Promise(() => {}) : complete(ids);
+    };
+    const session = start(api.deps, 250);
+    await vi.waitFor(() => expect(session.getSnapshot().counts.confirming).toBe(250));
+
+    session.cancel();
+
+    expect(reported.every((ids) => ids.length <= UPLOAD_LIMITS.registerBatch)).toBe(true);
+    expect(new Set(reported.flat()).size).toBe(250);
+  });
+});
+
 describe('upload retries', () => {
   it('tries a file 1 + 3 times, shows it as failed, and a retry sends it', async () => {
     const api = server();

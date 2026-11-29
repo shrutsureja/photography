@@ -282,14 +282,19 @@ export class UploadSession {
     this.phase = 'stopped';
     this.message = message;
     this.abort.abort();
-    const uploaded = this.unconfirmed.splice(0).flatMap((item) => item.photoId ?? []);
-    if (uploaded.length > 0) {
+    this.reportArrived(this.unconfirmed.splice(0));
+    this.publish();
+  }
+
+  /** The last report of a stopped upload. Many files can be waiting, behind a slow report. */
+  private reportArrived(items: Item[]): void {
+    const ids = items.flatMap((item) => item.photoId ?? []);
+    for (let at = 0; at < ids.length; at += UPLOAD_LIMITS.registerBatch) {
       // Best effort: choosing the files again repeats whatever this misses.
-      this.deps.complete(uploaded).catch((error: unknown) => {
+      this.deps.complete(ids.slice(at, at + UPLOAD_LIMITS.registerBatch)).catch((error: unknown) => {
         if (!(error instanceof ApiError)) throw error;
       });
     }
-    this.publish();
   }
 
   /** Starts whatever there is room for. Called after every change. */
