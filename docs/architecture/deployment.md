@@ -4,7 +4,8 @@
 Postgres with pgvector and a backup service. Photos in R2 or S3. There is no staging.
 
 A push to main deploys over SSH while the repository variable `DEPLOY_ENABLED` is `true`. `infra/deploy.sh` builds,
-dumps the database, migrates, starts and health checks, and brings the previous version back if that fails.
+dumps the database, migrates, runs `photo doctor` (which downloads a missing face model), starts and health checks,
+and brings the previous version back if that fails.
 Migrations are never undone, so each must also work with the previous release. By hand:
 `./infra/deploy.sh [commit on main]`. Logs: `./infra/compose.sh logs <service>`.
 
@@ -44,9 +45,8 @@ Only the owner can do these: they need accounts, money or secrets. In order.
 - [ ] `cp infra/.env.example infra/.env`, `chmod 600 infra/.env`, fill it in. Keep a copy in a password manager.
 
 **5. First release, by hand**
-- [ ] `./infra/deploy.sh`
+- [ ] `./infra/deploy.sh`. It stops before starting if the bucket or the face model check fails.
 - [ ] `./infra/compose.sh exec api photo user create --email <your email>` (asks for the password).
-- [ ] `./infra/compose.sh exec api photo doctor` passes against the real bucket. This downloads the face model.
 - [ ] Open the site over HTTPS, upload a few photos, search with a selfie on a phone.
 
 **6. Automatic deploys** (GitHub, Settings, Secrets and variables, Actions)

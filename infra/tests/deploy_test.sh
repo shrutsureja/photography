@@ -67,7 +67,7 @@ passed() { echo "ok   $scenario"; }
 deployed() { cat "$server/infra/.deployed" 2>/dev/null || true; }
 checked_out() { git -C "$server" rev-parse HEAD; }
 called() { grep -qE -- "$1" "$FAKE_LOG"; }
-line_of() { grep -nE -- "$1" "$FAKE_LOG" | head -1 | cut -d: -f1; }
+line_of() { grep -nE -- "$1" "$FAKE_LOG" | head -1 | cut -d: -f1 || fail "never called: $1"; }
 started() { called "^$1 .* up -d --wait --wait-timeout"; }
 
 expect_still_running() { # expect_still_running <sha>
@@ -85,8 +85,9 @@ deploy
 build=$(line_of "^$a .* build$")
 backup=$(line_of 'run --rm backup once')
 migrate=$(line_of 'run --rm migrate')
+doctor=$(line_of 'run --rm api photo doctor')
 start=$(line_of 'up -d --wait --wait-timeout')
-((build < backup && backup < migrate && migrate < start)) || fail "wrong order"
+((build < backup && backup < migrate && migrate < doctor && doctor < start)) || fail "wrong order"
 called 'caddy reload' || fail "Caddy was not reloaded"
 passed
 
@@ -99,7 +100,7 @@ if called "image rm photo-api:($a|$b)"; then fail "removed an image needed for r
 passed
 
 c=$(publish c)
-for step in " build" "caddy validate" "run --rm backup once" "run --rm migrate"; do
+for step in " build" "caddy validate" "run --rm backup once" "run --rm migrate" "run --rm api photo doctor"; do
   scenario="failure at '${step# }' leaves the running version alone"
   FAKE_FAIL=$step deploy
   expect_still_running "$b"

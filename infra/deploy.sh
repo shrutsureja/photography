@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy one commit of main on the server: infra/deploy.sh [commit]   (default: origin/main)
 #
-# build -> backup -> migrate -> start -> health check. A failure before "start" leaves the running
+# build -> backup -> migrate -> doctor -> start -> health check. A failure before "start" leaves the running
 # version untouched; a failure after it brings the previous version back. Migrations are never
 # undone, so each one must also work with the code of the release before it.
 set -euo pipefail
@@ -58,7 +58,11 @@ prepare() {
     log "backing up the database" &&
     compose run --rm backup once &&
     log "applying migrations" &&
-    compose run --rm migrate
+    compose run --rm migrate &&
+    # Also downloads a missing face model, here and alone: the API and the worker both load it
+    # at start, and two downloads into one volume would corrupt each other.
+    log "checking database, bucket and face model" &&
+    compose run --rm api photo doctor
 }
 
 start() {

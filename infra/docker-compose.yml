@@ -29,6 +29,7 @@ x-app-env: &app-env
   FACE_ENGINE: ${FACE_ENGINE:-insightface}
   FACE_MODEL: ${FACE_MODEL:-buffalo_l}
   FACE_CONCURRENCY: ${FACE_CONCURRENCY:-2}
+  ZIP_CONCURRENCY: ${ZIP_CONCURRENCY:-3}
   PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN in infra/.env}
   COOKIE_SECURE: "true"
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -122,7 +123,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      # The face model loads before the API answers.
+      start_period: 60s
+      start_interval: 5s
     # Measured model memory: docs/decisions.md.
     mem_limit: 900m
     networks: [edge, data]
