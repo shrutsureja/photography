@@ -6,33 +6,42 @@
 
 import logging
 import threading
+from pathlib import Path
 from typing import Any
 
 from PIL import Image
 
+from photo_api.adapters.face.model_files import find_model_files, recogniser_name
 from photo_api.adapters.face.providers import CPU, choose_providers
 from photo_api.core.ports import Face
 from photo_api.logs import describe_error
 
 _log = logging.getLogger(__name__)
 
-# Detection and recognition only; skipping the landmark, age and gender models is much faster.
-_MODULES = ["detection", "recognition"]
-
 
 class InsightFaceEngine:
-    def __init__(self, *, model_name: str, provider: str, max_image_side: int, det_size: int) -> None:
-        self._model_name = model_name
+    def __init__(
+        self,
+        *,
+        model_name: str,
+        provider: str,
+        max_image_side: int,
+        det_size: int,
+        model_root: str = "~/.insightface",
+    ) -> None:
+        self._pack = model_name
         self._provider = provider
         self._max_image_side = max_image_side
         self._det_size = det_size
+        self._model_root = model_root
         # Any: insightface's FaceAnalysis has no types.
         self._analysis: Any = None
         self._lock = threading.Lock()
 
     @property
     def model_name(self) -> str:
-        return self._model_name
+        """What embeddings are comparable under: packs sharing a recogniser share a name."""
+        return recogniser_name(self._pack)
 
     def load(self) -> None:
         self._loaded()
@@ -78,9 +87,29 @@ class InsightFaceEngine:
             return self._create([CPU])
 
     def _create(self, providers: list[str]) -> Any:  # noqa: ANN401 - Any: insightface has no types
+        import onnxruntime
         from insightface.app import FaceAnalysis
+        from insightface.model_zoo.arcface_onnx import ArcFaceONNX
+        from insightface.model_zoo.retinaface import RetinaFace
+        from insightface.utils import ensure_available
 
-        analysis = FaceAnalysis(name=self._model_name, allowed_modules=_MODULES, providers=providers)
+        # Downloads the pack the first time.
+        directory = Path(ensure_available("models", self._pack, root=self._model_root))
+        detector_file, recogniser_file = find_model_files(directory)
+        options = onnxruntime.SessionOptions()
+        # The arena keeps the largest allocation forever; without it steady memory is much lower.
+        options.enable_cpu_mem_arena = False
+
+        def session(path: Path) -> Any:  # noqa: ANN401 - Any: onnxruntime has no types
+            return onnxruntime.InferenceSession(str(path), sess_options=options, providers=providers)
+
+        # FaceAnalysis' constructor loads every file in the pack before dropping the ones not asked
+        # for, so it is skipped and given just the detector and the recogniser.
+        analysis = FaceAnalysis.__new__(FaceAnalysis)
+        detector = RetinaFace(model_file=str(detector_file), session=session(detector_file))
+        recogniser = ArcFaceONNX(model_file=str(recogniser_file), session=session(recogniser_file))
+        analysis.models = {"detection": detector, "recognition": recogniser}
+        analysis.det_model = detector
         analysis.prepare(ctx_id=-1 if providers[0] == CPU else 0, det_size=(self._det_size, self._det_size))
-        _log.info("face model %s running on %s", self._model_name, providers[0])
+        _log.info("face model %s running on %s", self._pack, providers[0])
         return analysis

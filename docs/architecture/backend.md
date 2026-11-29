@@ -50,8 +50,11 @@ process user on first load; run `photo doctor` once on a new server so no guest 
 - **Logs** name the route template, never the path. Errors are logged as type and call stack without the
   message, which can quote row values. Uvicorn's access log is disabled in code too.
 - **Selfies** are parsed from the raw body in memory (`http/selfie.py`). FastAPI's file parameters would spool
-  large uploads to disk. Face work runs on its own thread limit (`FACE_CONCURRENCY`), so a queue of selfies
-  does not stall other requests.
+  large uploads to disk. Face work runs on its own thread limit (`FACE_CONCURRENCY`, default 2), so a queue of
+  selfies does not stall other requests; with 20 already waiting the next gets `503 busy` and `Retry-After`.
+- **Face model**: the API loads it in the background at start, the worker before its first job. Only the
+  detector and recogniser files load, with onnxruntime's CPU memory arena off. `FACE_MODEL=buffalo_m` uses the
+  same recogniser as `buffalo_l`, so switching needs no re-index.
 - **Body limits**: 1 MB, and just over 10 MB for the selfie route.
 
 ## Tests
@@ -61,7 +64,8 @@ process user on first load; run `photo doctor` once on a new server so no guest 
 `uv run pytest -m model` runs the real InsightFace model and downloads it on first use.
 
 **Where code can run.** The API without its face adapter is plain Python. Face inference needs native
-ONNX code and about 1 GB of memory, so it stays on a server or container; it sits behind a port so it can become
+ONNX code and about 650 MB of memory steady, 720 MB while loading and 650-700 MB with two selfies at once
+([measurements](../decisions.md)), so it stays on a server or container; it sits behind a port so it can become
 a remote call later.
 
 Rate limits live in Postgres, so limits survive restarts and need no extra service.

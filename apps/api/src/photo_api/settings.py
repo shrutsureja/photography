@@ -42,7 +42,8 @@ class Settings(BaseSettings):
 
     face_engine: FaceEngineName = FaceEngineName.INSIGHTFACE
     face_model: str = "buffalo_l"
-    face_concurrency: int = Field(default=1, ge=1)
+    # Selfies matched at once. Each needs memory: see docs/decisions.md.
+    face_concurrency: int = Field(default=2, ge=1)
     face_provider: str = "auto"
     max_image_side: int = Field(default=2000, ge=320)
     det_size: int = Field(default=640, ge=160)

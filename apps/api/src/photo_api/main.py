@@ -1,10 +1,11 @@
 """FastAPI app factory. Importing this must not import insightface or onnxruntime."""
 
+import logging
+import threading
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-import anyio
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
@@ -18,9 +19,12 @@ from photo_api.features.photos import router as photos
 from photo_api.features.search import router as search
 from photo_api.http import health
 from photo_api.http.errors import ErrorResponse, register_error_handlers
+from photo_api.http.face_gate import FaceGate
 from photo_api.http.middleware import BodyLimitMiddleware, CsrfMiddleware, RequestLogMiddleware
-from photo_api.logs import configure_logging
+from photo_api.logs import configure_logging, describe_error
 from photo_api.settings import load_settings
+
+_log = logging.getLogger(__name__)
 
 API_PREFIX = "/api/v1"
 JSON_BODY_LIMIT = 1_000_000
@@ -33,6 +37,14 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
+def _load_model(container: Container) -> None:
+    """So the first guest does not wait. A failure here is retried by the first search."""
+    try:
+        container.face_engine.load()
+    except Exception as error:
+        _log.error("face model did not load: %s", describe_error(error))
+
+
 def create_app(container: Container | None = None) -> FastAPI:
     """With no argument, reads the environment: `uvicorn photo_api.main:create_app --factory`."""
     if container is None:
@@ -42,6 +54,8 @@ def create_app(container: Container | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        # In the background, so health checks answer while a first start downloads the model.
+        threading.Thread(target=_load_model, args=(container,), daemon=True).start()
         yield
         container.close()
 
@@ -55,7 +69,7 @@ def create_app(container: Container | None = None) -> FastAPI:
         generate_unique_id_function=_operation_id,
     )
     app.state.container = container
-    app.state.face_limiter = anyio.CapacityLimiter(container.settings.face_concurrency)
+    app.state.face_gate = FaceGate(container.settings.face_concurrency)
     register_error_handlers(app)
     # Added innermost first: the log sees everything, CSRF runs before a body is read.
     app.add_middleware(

@@ -1,12 +1,14 @@
 """Domain errors. One HTTP handler maps them to the contract's error shape."""
 
 from collections.abc import Mapping
+from types import MappingProxyType
 
 
 class DomainError(Exception):
     status: int = 400
     code: str = "bad_request"
     message: str = "The request could not be handled."
+    headers: Mapping[str, str] = MappingProxyType({})
 
     def __init__(
         self,
@@ -71,3 +73,10 @@ class NotReadyError(DomainError):
     status = 503
     code = "not_ready"
     message = "A dependency is not available."
+
+
+class BusyError(DomainError):
+    status = 503
+    code = "busy"
+    message = "Many people are searching right now. Try again in a few seconds."
+    headers = MappingProxyType({"Retry-After": "5"})
