@@ -1,0 +1,68 @@
+# The production containers, limits and commands from infra/docker-compose.yml, on this machine: a local bucket,
+# ports of their own beside the dev stack, and every server container sharing four CPUs like the server's.
+# Driven by testing/rehearsal.sh.
+x-server: &server
+  cpuset: ${REHEARSAL_CPUS:-0-3}
+
+x-app: &app
+  <<: *server
+  image: photo-rehearsal-api:latest
+
+x-app-env: &app-env
+  PUBLIC_BASE_URL: http://localhost:3000
+  COOKIE_SECURE: "false"
+
+# The model pack already on this machine, read-only, so a rehearsal never downloads anything.
+x-model: &model
+  - ${HOME}/.insightface:/models/.insightface:ro
+
+services:
+  api:
+    <<: *app
+    environment: *app-env
+    volumes: *model
+    ports:
+      - "127.0.0.1:8020:8000"
+
+  worker:
+    <<: *app
+    environment: *app-env
+    volumes: *model
+
+  zip-worker:
+    <<: *app
+    environment: *app-env
+
+  migrate:
+    <<: *app
+    environment: *app-env
+
+  db:
+    <<: *server
+    # The production network for the database is internal, which cannot publish a port.
+    networks: [data, edge]
+    ports:
+      - "127.0.0.1:5453:5432"
+
+  # Stands in for R2, so it runs outside the server's CPUs.
+  storage:
+    image: rustfs/rustfs:1.0.7-glibc
+    cpuset: ${REHEARSAL_OUTSIDE_CPUS:-4-7}
+    environment:
+      RUSTFS_ACCESS_KEY: local-access-key
+      RUSTFS_SECRET_KEY: local-secret-key
+      RUSTFS_CONSOLE_ENABLE: "false"
+    ports:
+      - "127.0.0.1:9120:9000"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 1g
+    networks: [edge]
+
+volumes:
+  storage-data:

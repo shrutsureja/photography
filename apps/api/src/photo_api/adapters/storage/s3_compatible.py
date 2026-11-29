@@ -8,6 +8,7 @@ import re
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from boto3.session import Session
@@ -16,9 +17,12 @@ from botocore.awsrequest import AWSRequest
 from botocore.config import Config
 from botocore.credentials import ReadOnlyCredentials
 from botocore.exceptions import BotoCoreError, ClientError
-from mypy_boto3_s3.client import S3Client
 
 from photo_api.core.ports import ObjectInfo, ObjectNotFoundError, PresignedUpload, StorageError
+
+if TYPE_CHECKING:
+    # Type stubs are a development dependency: the production image does not have them.
+    from mypy_boto3_s3.client import S3Client
 
 _MISSING = frozenset({"404", "NoSuchKey", "NoSuchUpload", "NotFound"})
 
@@ -61,7 +65,7 @@ def _translated(operation: str) -> Generator[None]:
         raise StorageError(f"{operation} failed: {type(error).__name__}") from error
 
 
-def _s3_client(session: Session, endpoint_url: str | None, config: Config) -> S3Client:
+def _s3_client(session: Session, endpoint_url: str | None, config: Config) -> "S3Client":
     # Only the S3 stubs are installed, so pyright sees the other overloads of `client` as unknown.
     return session.client("s3", endpoint_url=endpoint_url, config=config)  # pyright: ignore
 

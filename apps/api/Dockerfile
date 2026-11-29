@@ -19,6 +19,9 @@ COPY --from=build /app /app
 WORKDIR /app
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 USER app
+# Imports everything the app needs, so a package missing from the image fails the build, not the deploy.
+RUN photo openapi --out /dev/null \
+    && python -c "import photo_api.adapters.face.insightface, onnxruntime, insightface.app"
 EXPOSE 8000
 # Worker: `photo worker`. Migrations: `photo migrate up`.
 # --no-access-log because request paths contain the event's share token.
