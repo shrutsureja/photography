@@ -41,6 +41,11 @@ Not started. Build only when the owner asks.
 | 2 | Folders by ceremony (Haldi, Mehendi, Wedding, Reception), and one password for the private ones | Studio can create many folders, and one code unlocks every private folder of the event. **Guests cannot see or filter by folder** | API: folder list for guests, only the folders the session may see. Web: folder tabs. Decide the order of folders |
 | 3 | Move photos between folders, one or many at once | Not possible; delete and upload again | API: move in bulk. Moving private to public needs a confirm, and moving to private must take effect at once in search, gallery and ZIPs |
 | 4 | Unique people: the same person in two photos counts as one | "Faces" counts every face found, so a person in 100 photos counts 100 times | Group faces by similarity per event after processing, store a person id, show "People" beside "Faces". Needs the threshold settled first. Show it as approximate |
+| 5 | Folder name as a small chip on each photo in the guest's "My photos" | Guests never see folder names | API: folder name on each guest photo, only for folders that session may see. Design options first: chip on the photo, or photos grouped under folder headings with filter chips on top. "Chrome stays off photos" is a design rule, so a chip on the photo is an exception to agree |
+| 6 | Photos look small on a phone | Two or three photos to a row at 360-400 px | Design options first: larger rows, one photo to a row, or a size switch. Check that group shots are readable. Thumbnails are 480 px, so a full-width photo would look soft on most phones: it needs a third size (about 1080 px), which costs storage and reprocessing |
+
+Items 5 and 6 go to the designer first: options on the canvas, owner picks, then the prototype and design system, then the app.
+Design 2 and 5 together, because folder tabs, headings and chips answer the same question.
 
 With 4 in place, the studio could show a photographer each person with their photos. That is face recognition of people who
 never consented, so it needs its own decision.
