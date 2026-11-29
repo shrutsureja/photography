@@ -56,9 +56,12 @@ export function GalleryViewer({
   }, [currentId, slug, scope]);
 
   const nearEnd = index !== null && hasMore && index >= photos.length - PREFETCH_DISTANCE;
+  // A reloaded page can name a photo from a later page: keep loading until it turns up.
+  const seeking = openId !== null && index === null && hasMore;
+  const wantsMore = nearEnd || seeking;
   useEffect(() => {
-    if (nearEnd) loadMore();
-  }, [nearEnd, loadMore]);
+    if (wantsMore) loadMore();
+  }, [wantsMore, loadMore]);
 
   const download = useMutation({
     mutationFn: (photo: GalleryPhoto) => requestDownload(client, slug, photo.id),
