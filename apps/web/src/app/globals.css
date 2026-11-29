@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '../styles/tokens.css';
+@import '../styles/themes/index.css';
 
 /* Base UI marks orientation with data-orientation. */
 @custom-variant data-horizontal (&:where([data-orientation='horizontal']));
@@ -46,9 +47,20 @@
   --color-stage-foreground: var(--stage-foreground);
   --color-stage-muted-foreground: var(--stage-muted-foreground);
   --color-overlay: var(--overlay);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-cta: var(--cta);
+  --color-cta-hover: var(--cta-hover);
+  --color-cta-foreground: var(--cta-foreground);
+  --color-art-1: var(--art-1);
+  --color-art-2: var(--art-2);
+  --color-art-3: var(--art-3);
+  --color-art-foreground: var(--art-foreground);
+  --color-capture-ring: var(--capture-ring);
 
   --font-*: initial;
   --font-sans: var(--font-family-sans);
+  --font-heading: var(--font-family-heading);
 
   --text-*: initial;
   --text-xs: var(--type-size-xs);
@@ -67,6 +79,8 @@
   --text-2xl--line-height: var(--type-leading-2xl);
   --text-3xl: var(--type-size-3xl);
   --text-3xl--line-height: var(--type-leading-3xl);
+  --text-cover: var(--cover-title-size);
+  --text-cover--line-height: var(--cover-title-leading);
 
   --font-weight-*: initial;
   --font-weight-normal: var(--type-weight-regular);
@@ -81,6 +95,8 @@
   --radius-surface: var(--corner-surface);
   --radius-tile: var(--corner-tile);
   --radius-capture: var(--corner-capture);
+  /* Multi-line boxes (fields, alerts, option cards) must not become pills. */
+  --radius-box: min(var(--corner-control), 1rem);
 
   --shadow-*: initial;
   --shadow-raised: var(--elevation-raised);
@@ -129,7 +145,15 @@
   h1,
   h2,
   h3 {
+    font-family: var(--font-family-heading);
     text-wrap: balance;
+  }
+
+  /* A themed subtree, such as the studio's preview, takes the theme's ground and type. */
+  [data-theme] {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-family-sans);
   }
 
   /* One focus style for the whole app. Components must not remove it. */
@@ -142,6 +166,11 @@
   [data-stage] :focus-visible,
   .yarl__root :focus-visible {
     outline-color: var(--stage-foreground);
+  }
+
+  /* The landing's ground may be a colour the ring would vanish into. */
+  [data-hero] :focus-visible {
+    outline-color: var(--hero-foreground);
   }
 }
 

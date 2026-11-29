@@ -1,0 +1,13 @@
+/*
+ * Event themes: one file of token values each. A theme applies to any element carrying
+ * `data-theme="<key>"` (the studio preview), and to the whole document, dialogs and toasts
+ * included, when that element also carries `data-guest-root`.
+ *
+ * Adding a theme: a file here, an import below and an entry in registry.ts. No component changes.
+ * themes.test.ts checks that the three agree and that every theme meets WCAG AA.
+ */
+@import './classic.css';
+@import './festive.css';
+@import './minimal.css';
+@import './evening.css';
+@import './corporate.css';

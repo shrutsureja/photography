@@ -17,6 +17,9 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
         link: 'text-primary underline underline-offset-4 hover:text-primary-hover',
+        // The one action on the landing, whose ground a theme may colour.
+        cta: 'bg-cta text-cta-foreground hover:bg-cta-hover',
+        'hero-link': 'text-hero-foreground underline underline-offset-4',
         // Only on the camera and viewer, which are dark in both themes.
         stage: 'bg-stage-foreground text-stage hover:bg-stage-muted-foreground',
         'stage-outline':

@@ -1,0 +1,8 @@
+/*
+ * Classic, the default: the base look in ../tokens.css, which follows the system's light or dark
+ * setting. Nothing is overridden, so there is nothing here that could drift from the studio.
+ */
+[data-theme='classic'] {
+  --cover-title-size: 2.125rem;
+  --cover-title-leading: 2.375rem;
+}

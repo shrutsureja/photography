@@ -1,0 +1,70 @@
+/* Festive: deep magenta and marigold, rounded shapes, an arched cover. Always light. */
+@import '@fontsource-variable/instrument-sans/index.css';
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+
+[data-theme='festive'],
+:root:has([data-guest-root][data-theme='festive']) {
+  color-scheme: light;
+
+  --background: #fff5f8;
+  --foreground: #2a0e1c;
+  --card: #ffffff;
+  --card-foreground: #2a0e1c;
+  --popover: #ffffff;
+  --popover-foreground: #2a0e1c;
+  --muted: #ffe1ec;
+  --muted-foreground: #6b4a5a;
+
+  --primary: #9c1458;
+  --primary-hover: #7e0f47;
+  --primary-foreground: #ffffff;
+  --secondary: #ffe1ec;
+  --secondary-hover: #ffd0e0;
+  --secondary-foreground: #2a0e1c;
+  --accent: #ffe1ec;
+  --accent-foreground: #6f0d3e;
+
+  --destructive: #a3221b;
+  --destructive-hover: #861a14;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fbe5e3;
+  --success: #1a6130;
+  --success-soft: #e0f0e4;
+  --warning: #744700;
+  --warning-soft: #fbeecb;
+
+  --border: #f0cfdb;
+  --input: #8a6a79;
+  --ring: #9c1458;
+  --stage: #1d0a14;
+  --stage-foreground: #ffffff;
+  --stage-muted-foreground: #e5ced9;
+  --overlay: rgb(42 14 28 / 0.62);
+
+  --hero: #6f0d3e;
+  --hero-foreground: #fff0f5;
+  --cta: #ffb423;
+  --cta-hover: #ffc24d;
+  --cta-foreground: #2b0a18;
+  --art-1: #9c1458;
+  --art-2: #ffb423;
+  --art-3: #ff7aa8;
+  --art-foreground: #fff0f5;
+  --capture-ring: #ffb423;
+
+  --elevation-raised: 0 1px 3px rgb(42 14 28 / 0.18);
+  --elevation-overlay: 0 12px 32px rgb(42 14 28 / 0.28);
+
+  --font-family-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-family-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --cover-title-size: 3.125rem;
+  --cover-title-leading: 3.25rem;
+
+  --corner-sm: 0.375rem;
+  --corner-md: 999px;
+  --corner-tile: 1rem;
+  --corner-capture: 999px 999px 1.75rem 1.75rem;
+  --corner-control: 999px;
+  --corner-surface: 1.75rem;
+  --tile-gap: 8px;
+}
