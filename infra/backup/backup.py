@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any  # boto3 ships no type information for its generated clients
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 import boto3
 from botocore.config import Config
@@ -105,6 +105,48 @@ def with_database(url: str, name: str) -> str:
     return urlunsplit(urlsplit(url)._replace(path=f"/{name}"))
 
 
+class PostgresError(RuntimeError):
+    """A Postgres tool failed or could not be run. The message never contains the connection URL."""
+
+
+def without_password(url: str) -> tuple[str, str | None]:
+    """The URL with its password taken out, and the password."""
+    unreadable = "DATABASE_URL cannot be read: percent-encode special characters in the password"
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        # `from None` here and below: the original message can quote the URL.
+        raise PostgresError(unreadable) from None
+    # An unencoded / ? or # ends the host part early and leaves the password elsewhere in the URL.
+    if "@" in parts.path or "@" in parts.fragment or ("@" in url and "@" not in parts.netloc):
+        raise PostgresError(unreadable)
+    credentials, at, host = parts.netloc.rpartition("@")
+    user, colon, secret = credentials.partition(":")
+    password = unquote(secret) if colon else None
+    options = []
+    for option in parts.query.split("&"):
+        name, _, value = option.partition("=")
+        if name == "password":
+            password = unquote(value)
+        elif option:
+            options.append(option)
+    netloc = f"{user}@{host}" if at else host
+    return urlunsplit(parts._replace(netloc=netloc, query="&".join(options))), password
+
+
+def run_postgres(program: str, database_url: str, *arguments: str) -> None:
+    """Runs a Postgres client tool with the password in neither its arguments nor any error."""
+    url, password = without_password(database_url)
+    environment = dict(os.environ)
+    if password is not None:
+        environment["PGPASSWORD"] = password
+    try:
+        subprocess.run([program, f"--dbname={url}", *arguments], env=environment, check=True)
+    except subprocess.CalledProcessError as error:
+        # The tool has already printed its own reason; the original exception quotes the whole command.
+        raise PostgresError(f"{program} failed with exit status {error.returncode}") from None
+
+
 def list_dumps(client: Any, settings: Settings) -> list[str]:  # Any: boto3 client
     pages = client.get_paginator("list_objects_v2").paginate(Bucket=settings.bucket, Prefix=settings.prefix)
     keys = (item["Key"] for page in pages for item in page.get("Contents", []))
@@ -116,10 +158,9 @@ def back_up(client: Any, settings: Settings) -> str:  # Any: boto3 client
     key = new_key(settings.prefix, now)
     with tempfile.TemporaryDirectory() as folder:
         dump = Path(folder) / "database.dump"
-        subprocess.run(
-            ["pg_dump", "--format=custom", "--no-owner", "--no-privileges",
-             f"--file={dump}", f"--dbname={settings.database_url}"],
-            check=True,
+        run_postgres(
+            "pg_dump", settings.database_url,
+            "--format=custom", "--no-owner", "--no-privileges", f"--file={dump}",
         )
         size = dump.stat().st_size
         with dump.open("rb") as body:
@@ -151,15 +192,13 @@ def restore(client: Any, settings: Settings, key: str, target: str) -> None:  # 
             for chunk in body.iter_chunks(1024 * 1024):
                 file.write(chunk)
         # Fails if the database exists, so nothing is ever overwritten.
-        subprocess.run(
-            ["psql", f"--dbname={settings.database_url}", "--set=ON_ERROR_STOP=1", "--quiet",
-             f'--command=CREATE DATABASE "{target}"'],
-            check=True,
+        run_postgres(
+            "psql", settings.database_url,
+            "--set=ON_ERROR_STOP=1", "--quiet", f'--command=CREATE DATABASE "{target}"',
         )
-        subprocess.run(
-            ["pg_restore", "--exit-on-error", "--single-transaction", "--no-owner", "--no-privileges",
-             f"--dbname={with_database(settings.database_url, target)}", str(dump)],
-            check=True,
+        run_postgres(
+            "pg_restore", with_database(settings.database_url, target),
+            "--exit-on-error", "--single-transaction", "--no-owner", "--no-privileges", str(dump),
         )
     log.info("restored %s into database %s", key, target)
 
