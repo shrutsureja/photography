@@ -22,7 +22,7 @@ if [[ -n ${FAKE_FAIL:-} && "$*" == *"$FAKE_FAIL"* ]]; then
   fi
 fi
 case "$*" in
-  *"ps --status running -q worker"*) echo worker-id ;;
+  *"ps --status running -q "*worker) echo worker-id ;;
   inspect*) echo "${FAKE_RESTARTS:-0}" ;;
   "image ls photo-api"*) printf '%s\n' ${FAKE_TAGS:-} ;;
 esac
@@ -115,11 +115,13 @@ started "$b" || fail "previous version was not restarted"
 [[ $output == *"$b is running again"* ]] || fail "rollback not reported"
 passed
 
-scenario="a worker that keeps restarting is rolled back"
-FAKE_FAIL="ps --status running -q worker" FAKE_FAIL_TAG=$c deploy
-expect_still_running "$b"
-started "$b" || fail "previous version was not restarted"
-passed
+for worker in worker zip-worker; do
+  scenario="an unstable $worker is rolled back"
+  FAKE_FAIL="ps --status running -q $worker" FAKE_FAIL_TAG=$c deploy
+  expect_still_running "$b"
+  started "$b" || fail "previous version was not restarted"
+  passed
+done
 
 scenario="services that do not start are rolled back"
 FAKE_FAIL="up -d --wait --wait-timeout" FAKE_FAIL_TAG=$c deploy

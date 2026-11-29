@@ -24,7 +24,7 @@ define need_web
 @test -f $(WEB)/package.json || { echo "make $@: $(WEB) is not there yet (no package.json)."; exit 1; }
 endef
 
-.PHONY: help setup setup-api setup-web up down logs reset migrate seed smoke api worker web \
+.PHONY: help setup setup-api setup-web up down logs reset migrate seed smoke api worker zip-worker web \
 	doctor ingest api-types check check-api check-web docs-check check-infra check-stack
 
 help: ## List the targets
@@ -77,9 +77,13 @@ api: ## Run the API with reload on port 8000
 	$(need_api)
 	$(LOCAL) uv --directory $(API) run uvicorn photo_api.main:create_app --factory --reload --host 127.0.0.1 --port 8000 --no-access-log
 
-worker: ## Run the background worker
+worker: ## Run the photo processing worker
 	$(need_api)
-	$(PHOTO) worker
+	$(PHOTO) worker --kinds process_photo
+
+zip-worker: ## Run the worker that builds ZIP downloads
+	$(need_api)
+	$(PHOTO) worker --kinds build_zip
 
 web: ## Run the web dev server on port 3000
 	$(need_web)

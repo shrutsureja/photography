@@ -35,6 +35,17 @@ x-app-env: &app-env
   # The face model is downloaded to the home directory; keep it on a volume across deploys.
   HOME: /models
 
+x-worker: &worker
+  <<: *service
+  image: photo-api:${IMAGE_TAG:-latest}
+  pull_policy: never
+  environment: *app-env
+  depends_on:
+    db:
+      condition: service_healthy
+  stop_grace_period: 60s
+  networks: [edge, data]
+
 services:
   caddy:
     <<: *service
@@ -117,21 +128,19 @@ services:
     networks: [edge, data]
 
   worker:
-    <<: *service
-    image: photo-api:${IMAGE_TAG:-latest}
-    pull_policy: never
-    command: ["photo", "worker"]
-    environment: *app-env
+    <<: *worker
+    command: ["photo", "worker", "--kinds", "process_photo"]
     volumes:
       - models:/models
-    depends_on:
-      db:
-        condition: service_healthy
-    stop_grace_period: 60s
     mem_limit: 900m
     # A quarter of the default CPU share: guests' searches come before indexing.
     cpu_shares: 256
-    networks: [edge, data]
+
+  # Builds downloads by streaming from bucket to bucket: no face model and no disk space.
+  zip-worker:
+    <<: *worker
+    command: ["photo", "worker", "--kinds", "build_zip"]
+    mem_limit: 256m
 
   migrate:
     image: photo-api:${IMAGE_TAG:-latest}
@@ -194,6 +203,8 @@ services:
         condition: service_healthy
     mem_limit: 256m
     networks: [edge, data]
+
+  # Phase 1 item 11 adds one small log viewer here. Every service already logs to json-file.
 
 networks:
   edge: {}

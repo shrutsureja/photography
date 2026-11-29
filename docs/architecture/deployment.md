@@ -1,46 +1,12 @@
 # Deployment
 
-**Phase 1: one server running Docker Compose**: Caddy (HTTPS), web, API, worker, Postgres with pgvector and a
-backup service. Photos in R2 or S3. Deploys are automatic when main changes; migrations run before the new
-containers start. Postgres is dumped nightly to a separate prefix of the bucket. There is no staging.
+**Phase 1: one server running Docker Compose** (`infra/`): Caddy, web, API, a photo worker, a ZIP worker,
+Postgres with pgvector and a backup service. Photos in R2 or S3. There is no staging.
 
-## What is in `infra/`
-
-| File | Purpose |
-|---|---|
-| `docker-compose.yml` | The production services |
-| `compose.sh` | `docker compose` with `infra/.env` and the running image tag. Use it for everything on the server |
-| `.env.example` | Every setting the server needs |
-| `caddy/Caddyfile` | HTTPS; `/api` to the API, the rest to the web app |
-| `deploy.sh` | Build, back up, migrate, start, health check, roll back |
-| `backup/`, `restore.sh` | Dumps to the bucket and back |
-| `tests/` | Run by `make check-infra` and `make check-stack` |
-
-- Only Caddy publishes ports (80, 443). Postgres sits on an internal network with no route to the internet.
-- Memory limits add up to about 4.1 GB: API and worker 900 MB each ([decisions](../decisions.md)), Postgres
-  1.5 GB, web 512 MB, backup 256 MB, Caddy 128 MB. The worker gets a smaller CPU share so guests come first.
-  Building images needs more memory for a few minutes, hence the swap in the checklist.
-- Container logs rotate at 10 MB, five files. Caddy logs drop query strings, event slugs, headers and client
-  addresses; the API runs without an access log; Postgres logs neither parameters nor failed statements.
-- The face model downloads to the `models` volume on first use and survives deploys.
-
-## How a deploy works
-
-`.github/workflows/deploy.yml` runs on every push to main, and only while the repository variable
-`DEPLOY_ENABLED` is `true`. It connects over SSH and runs `infra/deploy.sh <commit>`. It does not repeat the pull
-request checks.
-
-1. Refuse a commit that is not on main, or a server with edited tracked files; one deploy at a time.
-2. Check out the commit, build images tagged with it, validate the Caddyfile.
-3. Dump the database, then apply migrations. **A failure up to here leaves the running version serving.**
-4. Start the new containers, reload Caddy, then check `/api/v1/ready` through Caddy, the web container's health
-   and that the worker is not restarting.
-5. If step 4 fails, start the previous version again and exit with an error.
-
-- **Migrations are never undone.** Each must also work with the previous release: add first, remove in a later one.
-- A deploy restarts containers, so expect a few seconds of errors. Uploads resume. Do not deploy during the event.
-- To go back by hand: `./infra/deploy.sh <older commit on main>`.
-- Container logs are not copied to GitHub. Read them on the server: `./infra/compose.sh logs api`.
+A push to main deploys over SSH while the repository variable `DEPLOY_ENABLED` is `true`. `infra/deploy.sh` builds,
+dumps the database, migrates, starts and health checks, and brings the previous version back if that fails.
+Migrations are never undone, so each must also work with the previous release. By hand:
+`./infra/deploy.sh [commit on main]`. Logs: `./infra/compose.sh logs <service>`.
 
 ## Owner checklist
 

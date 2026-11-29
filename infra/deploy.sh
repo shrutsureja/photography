@@ -10,6 +10,7 @@ infra=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname "$infra")
 state=$infra/.deployed
 images=(photo-api photo-web photo-backup)
+workers=(worker zip-worker)
 health_attempts=${HEALTH_ATTEMPTS:-30}
 health_delay=${HEALTH_DELAY:-5}
 
@@ -21,12 +22,14 @@ die() {
 
 compose() { "$infra/compose.sh" "$@"; }
 
-worker_is_stable() {
-  local container restarts
-  container=$(compose ps --status running -q worker) || return 1
-  [[ -n $container ]] || return 1
-  restarts=$(docker inspect --format '{{.RestartCount}}' "$container") || return 1
-  [[ $restarts == 0 ]]
+workers_are_stable() {
+  local service container restarts
+  for service in "${workers[@]}"; do
+    container=$(compose ps --status running -q "$service") || return 1
+    [[ -n $container ]] || return 1
+    restarts=$(docker inspect --format '{{.RestartCount}}' "$container") || return 1
+    [[ $restarts == 0 ]] || return 1
+  done
 }
 
 healthy() {
@@ -35,7 +38,7 @@ healthy() {
     # Through Caddy, so routing is checked together with the API, its database and its bucket.
     if compose exec -T caddy wget -q -O /dev/null http://127.0.0.1:8081/api/v1/ready; then
       sleep "$health_delay"
-      if worker_is_stable; then
+      if workers_are_stable; then
         return 0
       fi
     fi
