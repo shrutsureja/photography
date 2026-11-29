@@ -1,12 +1,21 @@
 # Local testing
 
-`make setup`, `make up`, `make migrate`, `make seed`, then `make api`, `make worker` and `make web`.
+Needs Docker, [uv](https://docs.astral.sh/uv/), Node 22 with pnpm, make and `build-essential` (installing the API
+compiles InsightFace).
 
-Everything local lives in `testing/`: Docker Compose, bucket setup, seed, smoke test, reset. Compose runs Postgres
-with pgvector on 5433 and RustFS on 9100. MinIO is not used: the project was archived in April 2026 and its
-Docker Hub images are gone. RustFS is S3-compatible, so the same adapter works; run `photo doctor` against the real
-bucket too, because a local server may accept things R2 rejects.
+```bash
+make setup
+make up        # Postgres on 5433, RustFS on 9100 (MinIO is archived), bucket and CORS
+make migrate
+make api       # then, each in its own terminal: make worker, make zip-worker, make web
+make seed      # sample event, photos and guests
+```
 
-Seed data uses generated images and the fake face engine, so it needs no model download and no real people.
-To test real matching, put your own photos in `testing/photos/` (git-ignored) and run the ingest CLI with
-`FACE_ENGINE=insightface`.
+- `make smoke` walks the whole product over HTTP and checks the access rules; it needs the API and the photo worker.
+  Seed and smoke use generated images and the fake face engine, and only run against this machine.
+- `make reset` wipes local data. `make down` keeps it. `make help` lists the rest.
+- `make check` before a PR. CI runs its API and web checks. After touching `infra/` also run
+  `make check-infra`, and with the stack up `make check-stack` (storage, backup and restore): CI does not.
+- Real matching: photos in `testing/photos/` (never committed), `make reset`, start the API and photo worker with
+  `FACE_ENGINE=insightface`, then `make ingest EVENT=<slug> FOLDER=<name> DIR=testing/photos`.
+- Local credentials are dummies in `testing/local.env`.
