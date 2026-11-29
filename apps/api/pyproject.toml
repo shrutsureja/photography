@@ -62,6 +62,9 @@ extraPaths = ["tests"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-m 'not model' --strict-markers"
-markers = ["model: runs the real InsightFace model; excluded by default"]
+addopts = "-m 'not model and not s3' --strict-markers"
+markers = [
+    "model: runs the real InsightFace model; excluded by default",
+    "s3: needs the RustFS image for a real S3 server; excluded by default",
+]
 filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]

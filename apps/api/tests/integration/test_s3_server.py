@@ -1,0 +1,110 @@
+"""The real adapter against a real S3-compatible server, over presigned URLs.
+
+Needs the RustFS image, so it is excluded by default: `uv run pytest -m s3`.
+"""
+
+import uuid
+from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+
+import boto3
+import httpx2
+import pytest
+from testcontainers.core.container import DockerContainer
+from testcontainers.core.wait_strategies import HttpWaitStrategy
+
+from photo_api.adapters.storage.s3_compatible import S3CompatibleStorage
+from photo_api.core.ports import ObjectNotFoundError, StorageError
+
+pytestmark = pytest.mark.s3
+
+IMAGE = "rustfs/rustfs:1.0.7-glibc"
+BUCKET = "test-bucket"
+MINUTE = timedelta(minutes=1)
+
+
+def _adapter(endpoint: str, secret: str) -> S3CompatibleStorage:
+    return S3CompatibleStorage(
+        bucket=BUCKET,
+        region="us-east-1",
+        endpoint_url=endpoint,
+        public_endpoint_url=None,
+        access_key_id="test-access",
+        secret_access_key=secret,
+        force_path_style=True,
+    )
+
+
+@pytest.fixture(scope="module")
+def endpoint() -> Generator[str]:
+    container = (
+        DockerContainer(IMAGE)
+        .with_env("RUSTFS_ACCESS_KEY", "test-access")
+        .with_env("RUSTFS_SECRET_KEY", "test-secret-key")
+        .with_env("RUSTFS_CONSOLE_ENABLE", "false")
+        .with_exposed_ports(9000)
+        .waiting_for(HttpWaitStrategy(9000, "/health"))
+    )
+    with container as running:
+        url = f"http://{running.get_container_host_ip()}:{running.get_exposed_port(9000)}"
+        client = boto3.client(  # pyright: ignore[reportUnknownMemberType] only the S3 stubs are installed
+            "s3",
+            endpoint_url=url,
+            region_name="us-east-1",
+            aws_access_key_id="test-access",
+            aws_secret_access_key="test-secret-key",
+        )
+        client.create_bucket(Bucket=BUCKET)
+        yield url
+
+
+@pytest.fixture(scope="module")
+def storage(endpoint: str) -> S3CompatibleStorage:
+    return _adapter(endpoint, "test-secret-key")
+
+
+def test_put_head_get_list_delete(storage: S3CompatibleStorage) -> None:
+    key = f"events/{uuid.uuid4()}/thumb"
+    assert storage.head(key) is None
+    with pytest.raises(ObjectNotFoundError):
+        storage.get(key)
+
+    storage.put(key, b"bytes", content_type="image/webp", cache_control="private, max-age=60")
+
+    info = storage.head(key)
+    assert info is not None
+    assert (info.size, info.content_type) == (5, "image/webp")
+    assert storage.get(key) == b"bytes"
+    assert storage.list_keys("events/", limit=100) == [key]
+    storage.delete(key)
+    storage.delete(key)
+    assert storage.head(key) is None
+
+
+def test_presigned_upload_and_download(storage: S3CompatibleStorage) -> None:
+    key = f"events/{uuid.uuid4()}/original"
+    upload = storage.presign_put(key, content_type="image/jpeg", expires_in=MINUTE)
+
+    refused = httpx2.put(upload.url, content=b"jpeg", headers={"Content-Type": "text/html"})
+    accepted = httpx2.put(upload.url, content=b"jpeg", headers=upload.headers)
+
+    assert refused.status_code == 403
+    assert accepted.status_code == 200
+    signed_at = datetime.now(UTC).replace(second=0, microsecond=0)
+    url = storage.presign_get(
+        key, expires_in=timedelta(hours=6), signed_at=signed_at, download_name="नमस्ते photo.jpg"
+    )
+    response = httpx2.get(url)
+    assert response.status_code == 200
+    assert response.content == b"jpeg"
+    assert response.headers["content-disposition"].startswith("attachment;")
+    assert httpx2.get(url.split("?")[0]).status_code == 403
+    assert httpx2.get(url.replace("X-Amz-Expires=21600", "X-Amz-Expires=604800")).status_code == 403
+    storage.delete(key)
+
+
+def test_wrong_credentials_are_a_storage_error(endpoint: str) -> None:
+    broken = _adapter(endpoint, "wrong-secret-key")
+
+    with pytest.raises(StorageError):
+        broken.list_keys("", limit=1)

@@ -63,6 +63,10 @@ class Database:
             finally:
                 self._current.reset(token)
 
+    def ping(self) -> None:
+        with self._open_pool().connection(timeout=5) as conn:
+            conn.execute("SELECT 1")
+
     def close(self) -> None:
         with self._lock:
             if self._pool is not None:

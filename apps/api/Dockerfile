@@ -13,7 +13,8 @@ RUN uv sync --frozen --no-dev
 
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
-RUN useradd --create-home --uid 10001 app && install -d -o app -g app /home/app/.insightface
+# /models is where a deployment mounts a volume and points HOME, so the face model download survives.
+RUN useradd --create-home --uid 10001 app && install -d -o app -g app /home/app/.insightface /models
 COPY --from=build /app /app
 WORKDIR /app
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
@@ -21,4 +22,4 @@ USER app
 EXPOSE 8000
 # Worker: `photo worker`. Migrations: `photo migrate up`.
 # --no-access-log because request paths contain the event's share token.
-CMD ["uvicorn", "photo_api.main:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "photo_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

@@ -23,7 +23,12 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def create_app(container: Container) -> FastAPI:
+def create_app(container: Container | None = None) -> FastAPI:
+    """With no argument, reads the environment: `uvicorn photo_api.main:create_app --factory`."""
+    if container is None:
+        settings = load_settings()
+        configure_logging(settings.log_level)
+        container = build_container(settings)
     app = FastAPI(
         title="Photo API",
         version="1",
@@ -50,10 +55,3 @@ def create_app(container: Container) -> FastAPI:
     api.include_router(health.router)
     app.include_router(api)
     return app
-
-
-def app_factory() -> FastAPI:
-    """Entry point for `uvicorn photo_api.main:app_factory --factory`."""
-    settings = load_settings()
-    configure_logging(settings.log_level)
-    return create_app(build_container(settings))
