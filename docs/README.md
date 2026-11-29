@@ -4,6 +4,7 @@
 |---|---|
 | [product/overview.md](product/overview.md) | What the product is and who uses it |
 | [product/phase-1.md](product/phase-1.md) | **Scope.** What we build, what we do not, what we measure |
+| [pending.md](pending.md) | **Everything open**: blockers, bugs, features, tests |
 | [product/research-2026-11.md](product/research-2026-11.md) | Market, law, libraries, sources |
 | [architecture/overview.md](architecture/overview.md) | System picture and feature to component map |
 | [architecture/backend.md](architecture/backend.md) | API and worker structure |
