@@ -29,6 +29,7 @@ def _event(record: EventRecord, events: EventsService) -> Event:
         status=EventStatus(record.status),
         browse_public=record.browse_public,
         max_distance=round(record.max_distance, 4),
+        theme=record.theme,
         has_unlock_code=record.has_unlock_code,
         photo_count=record.photo_count,
         created_at=record.created_at,

@@ -108,3 +108,15 @@ def test_another_photographer_sees_nothing(world: World) -> None:
     assert [r.status_code for r in responses] == [404] * len(responses)
     assert pages(client, "/api/v1/events") == []
     assert owner.photos(event)[photo]["status"] == "ready"
+
+
+def test_a_theme_is_one_of_the_presets_and_reaches_guests(world: World) -> None:
+    studio = world.studio()
+    event = studio.event()
+    public = f"/api/v1/public/events/{event['slug']}"
+
+    assert event["theme"] == "classic"
+    assert studio.update(event, theme="evening")["theme"] == "evening"
+    assert ok(world.client().get(public))["theme"] == "evening"
+    unknown = studio.client.patch(f"/api/v1/events/{event['id']}", json={"theme": "neon"})
+    assert unknown.status_code == 422

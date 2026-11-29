@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
 
+from photo_api.settings import EventTheme
+
 
 class EventStatus(StrEnum):
     DRAFT = "draft"
@@ -24,6 +26,7 @@ class EventRecord:
     status: str
     browse_public: bool
     max_distance: float
+    theme: str
     has_unlock_code: bool
     photo_count: int
     created_at: datetime
@@ -38,6 +41,7 @@ class EventChanges:
     status: EventStatus | None = None
     browse_public: bool | None = None
     max_distance: float | None = None
+    theme: EventTheme | None = None
 
 
 @dataclass(frozen=True)
@@ -52,6 +56,7 @@ class PublishedEvent:
     unlock_code_hash: str | None
     unlock_version: int
     max_distance: float
+    theme: str
 
 
 @dataclass(frozen=True)

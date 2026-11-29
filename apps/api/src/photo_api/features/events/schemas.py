@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from photo_api.features.events.models import EventStatus, Visibility
+from photo_api.settings import EventTheme
 
 EventTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 FolderName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -19,6 +20,7 @@ class Event(BaseModel):
     status: EventStatus
     browse_public: bool
     max_distance: float
+    theme: str
     has_unlock_code: bool
     photo_count: int
     created_at: datetime
@@ -39,6 +41,7 @@ class EventUpdate(BaseModel):
     status: EventStatus | None = None
     browse_public: bool | None = None
     max_distance: float | None = Field(default=None, ge=0.2, le=0.8)
+    theme: EventTheme | None = None
 
 
 class UnlockCode(BaseModel):

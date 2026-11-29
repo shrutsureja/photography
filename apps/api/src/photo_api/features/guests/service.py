@@ -66,6 +66,7 @@ class GuestsService:
             photo_count=self._events.public_photo_count(event.id),
             browse_public=event.browse_public,
             consent_version=CONSENT_VERSION,
+            theme=event.theme,
         )
 
     def enter(

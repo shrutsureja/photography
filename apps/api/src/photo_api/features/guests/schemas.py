@@ -18,6 +18,7 @@ class PublicEvent(BaseModel):
     photo_count: int
     browse_public: bool
     consent_version: str
+    theme: str
 
 
 class EnterRequest(BaseModel):

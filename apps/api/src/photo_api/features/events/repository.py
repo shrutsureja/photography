@@ -16,6 +16,7 @@ from photo_api.features.events.models import (
 
 _EVENT: LiteralString = """
     SELECT e.id, e.owner_id, e.name, e.event_date, e.slug, e.status, e.browse_public, e.max_distance,
+           e.theme,
            e.unlock_code_hash IS NOT NULL AS has_unlock_code,
            (SELECT count(*) FROM photos p
              WHERE p.event_id = e.id AND p.status <> 'pending_upload') AS photo_count,
@@ -86,7 +87,8 @@ class EventRepository:
                     event_date = coalesce(%(event_date)s, event_date),
                     status = coalesce(%(status)s, status),
                     browse_public = coalesce(%(browse_public)s, browse_public),
-                    max_distance = coalesce(%(max_distance)s, max_distance)
+                    max_distance = coalesce(%(max_distance)s, max_distance),
+                    theme = coalesce(%(theme)s, theme)
                 WHERE id = %(id)s AND owner_id = %(owner)s
                 """,
                 {
@@ -97,6 +99,7 @@ class EventRepository:
                     "status": changes.status,
                     "browse_public": changes.browse_public,
                     "max_distance": changes.max_distance,
+                    "theme": changes.theme,
                 },
             )
         return result.rowcount == 1
@@ -117,7 +120,7 @@ class EventRepository:
             cursor.execute(
                 """
                 SELECT id, name, event_date, slug, browse_public, unlock_code_hash, unlock_version,
-                       max_distance
+                       max_distance, theme
                 FROM events WHERE slug = %s AND status = 'published'
                 """,
                 (slug,),

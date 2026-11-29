@@ -13,6 +13,16 @@ class FaceEngineName(StrEnum):
     FAKE = "fake"
 
 
+class EventTheme(StrEnum):
+    """The guest-side presets a photographer can pick; the web app defines their look."""
+
+    CLASSIC = "classic"
+    FESTIVE = "festive"
+    MINIMAL = "minimal"
+    EVENING = "evening"
+    CORPORATE = "corporate"
+
+
 class Settings(BaseSettings):
     # hide_input_in_errors: a startup error must not print a database password or access key.
     model_config = SettingsConfigDict(

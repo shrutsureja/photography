@@ -20,6 +20,8 @@ CREATE TABLE events (
     unlock_code_hash text,
     unlock_version   integer NOT NULL DEFAULT 0,
     max_distance     real NOT NULL DEFAULT 0.5 CHECK (max_distance BETWEEN 0.2 AND 0.8),
+    -- Validated by the API against its list of presets, so a new preset needs no migration.
+    theme            text NOT NULL DEFAULT 'classic',
     delete_after     date,
     purged_at        timestamptz,
     created_at       timestamptz NOT NULL DEFAULT now()
