@@ -67,8 +67,10 @@ def _jpeg(image: Image.Image, quality: int = 92) -> bytes:
 def test_a_face_crop_finds_exactly_that_persons_photos(model_world: World, engine: InsightFaceEngine) -> None:
     from insightface.data import get_image
 
+    sample = get_image("t1")
+    assert sample is not None
     # insightface returns BGR, as OpenCV reads it.
-    group = Image.fromarray(get_image("t1")[:, :, ::-1])
+    group = Image.fromarray(sample[:, :, ::-1])
     faces = sorted(engine.detect_and_embed(group), key=lambda face: face.bbox[0])
     assert len(faces) == 6
 

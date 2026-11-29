@@ -33,8 +33,10 @@ def engine() -> InsightFaceEngine:
 def group_photo() -> Image.Image:
     from insightface.data import get_image
 
+    sample = get_image("t1")
+    assert sample is not None
     # insightface returns BGR, as OpenCV reads it.
-    return Image.fromarray(get_image("t1")[:, :, ::-1])
+    return Image.fromarray(sample[:, :, ::-1])
 
 
 def _closest(face: Face, others: list[Face]) -> float:
