@@ -1,0 +1,59 @@
+"""FastAPI app factory. Importing this must not import insightface or onnxruntime."""
+
+from typing import Any
+
+from fastapi import APIRouter, FastAPI
+from fastapi.routing import APIRoute
+
+from photo_api.container import Container, build_container
+from photo_api.http import health
+from photo_api.http.errors import ErrorResponse, register_error_handlers
+from photo_api.http.middleware import BodyLimitMiddleware, CsrfMiddleware, RequestLogMiddleware
+from photo_api.logs import configure_logging
+from photo_api.settings import load_settings
+
+API_PREFIX = "/api/v1"
+JSON_BODY_LIMIT = 1_000_000
+# A 10 MB selfie plus multipart framing.
+SELFIE_BODY_LIMIT = 10 * 1024 * 1024 + 64 * 1024
+
+
+def _operation_id(route: APIRoute) -> str:
+    # Stable, readable names for the generated frontend types.
+    return route.name
+
+
+def create_app(container: Container) -> FastAPI:
+    app = FastAPI(
+        title="Photo API",
+        version="1",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        generate_unique_id_function=_operation_id,
+    )
+    app.state.container = container
+    register_error_handlers(app)
+    # Added innermost first: the log sees everything, CSRF runs before a body is read.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        default_limit=JSON_BODY_LIMIT,
+        large_limit=SELFIE_BODY_LIMIT,
+        large_suffix="/searches",
+    )
+    app.add_middleware(CsrfMiddleware, allowed_origin=container.settings.public_origin)
+    app.add_middleware(RequestLogMiddleware)
+
+    # FastAPI types `responses` values as dict[str, Any].
+    errors: dict[int | str, dict[str, Any]] = {"4XX": {"model": ErrorResponse}}
+    api = APIRouter(prefix=API_PREFIX, responses=errors)
+    api.include_router(health.router)
+    app.include_router(api)
+    return app
+
+
+def app_factory() -> FastAPI:
+    """Entry point for `uvicorn photo_api.main:app_factory --factory`."""
+    settings = load_settings()
+    configure_logging(settings.log_level)
+    return create_app(build_container(settings))
