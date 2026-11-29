@@ -43,6 +43,10 @@ class Api:
             headers={"X-Requested-With": "photo", "Origin": self.origin},
         )
 
+    @property
+    def cookies(self) -> httpx.Cookies:
+        return self._http.cookies
+
     def send(self, method: str, path: str, **kwargs: Json) -> httpx.Response:
         return self._http.request(method, path, **kwargs)
 
@@ -120,6 +124,20 @@ def upload(api: Api, folder_id: str, images: list[GeneratedImage]) -> list[dict[
             api.call("POST", "/uploads/complete", json={"photo_ids": uploaded})
         registrations.extend(answers)
     return registrations
+
+
+def wait_for_zip(guest: Api, slug: str, download_id: str, timeout: float = 180) -> Json:
+    """Polls the way the web app does, until the ZIP is ready."""
+    deadline = time.monotonic() + timeout
+    while True:
+        download = guest.call("GET", f"/public/events/{slug}/downloads/{download_id}")
+        if download["status"] == "ready":
+            return download
+        if download["status"] in {"failed", "expired"}:
+            raise RuntimeError(f"the ZIP is {download['status']}")
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"the ZIP is still {download['status']}. Is 'make zip-worker' running?")
+        time.sleep(1)
 
 
 def wait_until_processed(api: Api, event_id: str, photo_ids: set[str], timeout: float = 600) -> dict[str, Json]:

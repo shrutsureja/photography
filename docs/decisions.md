@@ -20,18 +20,8 @@ test, and we do not charge anyone while on it. It sits behind a port and can be 
 
 `FACE_MODEL` selects the pack. Changing between l and s means re-indexing.
 
-Measured 2026-11-29 with the spike's own code, CPU only, on a busy 16-thread laptop:
-
-| | Memory |
-|---|---|
-| Python and libraries | 198 MB |
-| Model loaded | 533-595 MB, about 720 MB peak while loading |
-| Steady, 24 MP photos | 520-625 MB |
-| 8 selfies at once, no limit | 1,043-1,166 MB peak |
-| 2 selfies at once | 647 MB (arena off), 709 MB (default) |
-
-1.5 to 2.1 s a photo, to be measured again on the server. Set `FACE_CONCURRENCY=2` and 900 MB limits for the API and the
-photo worker. The photo worker runs at lower CPU priority so guests come first.
+`FACE_CONCURRENCY=2`. Limits: API 1,200 MB, photo worker 900 MB, ZIP worker 256 MB. The photo worker runs at lower
+CPU priority so guests come first. See [rehearsal](#rehearsal).
 
 **Downloads under load.** Single photos come straight from the bucket. "Download all" offers **phone size** (the
 preview, the default, far smaller) and **original**. ZIPs are built by a worker that streams bucket to bucket
@@ -43,3 +33,26 @@ still work.
 ShootProof do. A preset is a block of token values, so a new one needs no component change. The studio keeps one look.
 
 **No review step in phase 1.** CI and `make check` are the gate. Revisit after the wedding.
+
+## Rehearsal
+Measured 2026-11-30: the production containers and limits on four CPUs (two cores) of a laptop, with a local bucket.
+**The server's cores are slower and R2 is further away: measure again there.** `make rehearse` repeats it.
+
+| Real model, 30,000 faces | Result |
+|---|---|
+| 20 selfies at once | All answered in 7.5 s (8.6 s just after a restart, 9.8 s while photos process) |
+| 40 selfies at once | 15 s; some hear `busy` and succeed on retry, none fail |
+| One selfie | Face found in 0.7 s p50, 1.1 s p95; search query 21 ms p50, 49 ms p95 |
+| Photos | About 1.4 s each (5.9 MB, 6 faces), 3.2 CPU seconds |
+| Peak memory | API 850 MB, 875 MB over 300 selfies with browsing; photo worker 760 MB; no swap, nothing killed |
+
+| 200 guests in 2 minutes, 20 ZIPs at once, 200 photos processing, fake face engine | Result |
+|---|---|
+| Errors | None; every guest and ZIP finished |
+| p95 | Selfie search 1.3 s, gallery pages 0.9 s, entering 0.6 s |
+| ZIP ready, p95 | Phone size 10 s, originals 25 s |
+| Peak memory | API 630 MB, photo worker 420 MB, ZIP worker 160 MB, database 250 MB |
+
+Needed to get there: decode large JPEGs at reduced size (a 24 MP photo peaked at 1.1 GB), one inference thread per
+core the container may use (onnxruntime counted the whole machine) and two malloc arenas. The image is 860 MB.
+

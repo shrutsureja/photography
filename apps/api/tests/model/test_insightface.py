@@ -9,6 +9,9 @@ Uses a sample picture that ships inside the insightface package.
 # pyright: reportUnknownArgumentType=false
 
 import math
+import os
+import subprocess
+import sys
 
 import pytest
 from PIL import Image
@@ -30,8 +33,10 @@ def engine() -> InsightFaceEngine:
 def group_photo() -> Image.Image:
     from insightface.data import get_image
 
+    sample = get_image("t1")
+    assert sample is not None
     # insightface returns BGR, as OpenCV reads it.
-    return Image.fromarray(get_image("t1")[:, :, ::-1])
+    return Image.fromarray(sample[:, :, ::-1])
 
 
 def _closest(face: Face, others: list[Face]) -> float:
@@ -60,3 +65,33 @@ def test_a_resized_copy_matches_the_same_people(engine: InsightFaceEngine, group
 
     for face in engine.detect_and_embed(smaller):
         assert _closest(face, original) < 0.2
+
+
+# Run in its own process: libraries that are already imported cannot show what they do on import.
+_LOAD_AND_REPORT_NETWORK = """
+import sys
+
+calls = []
+network = ("socket.connect", "socket.getaddrinfo", "urllib.Request")
+sys.addaudithook(lambda event, args: calls.append(event) if event in network else None)
+
+from photo_api.adapters.face.insightface import InsightFaceEngine
+
+InsightFaceEngine(model_name="buffalo_l", provider="cpu", max_image_side=2000, det_size=640).load()
+print("network:", sorted(set(calls)))
+"""
+
+
+def test_loading_the_model_calls_nothing_outside(engine: InsightFaceEngine) -> None:
+    """The `engine` fixture has already made sure the pack is on disk."""
+    environment = {k: v for k, v in os.environ.items() if k != "NO_ALBUMENTATIONS_UPDATE"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", _LOAD_AND_REPORT_NETWORK],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert result.stdout.strip().splitlines()[-1] == "network: []"

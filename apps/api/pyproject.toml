@@ -40,8 +40,14 @@ build-backend = "hatchling.build"
 packages = ["src/photo_api"]
 
 [tool.uv]
-# insightface and its dependencies must only ever pull the headless OpenCV build.
-override-dependencies = ["opencv-python; sys_platform == 'never'"]
+# insightface and its dependencies must only ever pull the headless OpenCV build. The other three are
+# declared by dependencies but never imported on the way to a face, and add 150 MB to the image.
+override-dependencies = [
+    "opencv-python; sys_platform == 'never'",
+    "networkx; sys_platform == 'never'",
+    "scikit-learn; sys_platform == 'never'",
+    "sympy; sys_platform == 'never'",
+]
 
 [tool.ruff]
 line-length = 110

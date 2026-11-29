@@ -4,6 +4,7 @@ Each "person" is one background colour, with small shapes so that every file is 
 inputs give the same bytes, so seeding twice is reported by the API as duplicates.
 """
 
+import functools
 import hashlib
 import io
 import random
@@ -141,3 +142,30 @@ def blank_selfie() -> bytes:
     buffer = io.BytesIO()
     Image.new("RGB", (800, 800), (128, 128, 128)).save(buffer, "JPEG")
     return buffer.getvalue()
+
+
+# Camera sized. Grey noise keeps a JPEG near the 8-12 MB of a real 24 MP photo; being grey, it is no face
+# to the fake engine.
+CAMERA_SIZE = (6000, 4000)
+_NOISE_SIGMA = 12
+_JPEG_QUALITY = 90
+
+
+@functools.cache
+def _noise(size: tuple[int, int]) -> Image.Image:
+    return Image.effect_noise(size, _NOISE_SIGMA).convert("RGB")
+
+
+def camera_photo(name: str, person: int, size: tuple[int, int] = CAMERA_SIZE) -> GeneratedImage:
+    """A large, unique photo of one person: a patch of their colour on noise."""
+    width, height = size
+    upright = _noise(size).copy()
+    draw = ImageDraw.Draw(upright)
+    side = min(size) // 3
+    left = random.Random(name).randrange(width - side)
+    draw.rectangle((left, side, left + side, 2 * side), fill=PERSON_COLOURS[person])
+    # Large, so the text survives compression and no two files are the same.
+    draw.text((40, 40), name, fill=MARKER_COLOUR, font_size=side // 4)
+    buffer = io.BytesIO()
+    upright.save(buffer, "JPEG", quality=_JPEG_QUALITY)
+    return GeneratedImage(f"{name}.jpg", JPEG, buffer.getvalue(), width, height, 1, person)

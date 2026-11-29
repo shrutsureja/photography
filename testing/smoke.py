@@ -5,19 +5,23 @@
 # ///
 """Walk the whole product over HTTP and check the access rules on the way.
 
-login -> upload -> processing -> guest entry -> search -> download -> statistics
+login -> upload -> processing -> guest entry -> search -> download -> ZIP -> statistics
 
-Needs `make api` and `make worker` with FACE_ENGINE=fake. Creates a new event every run.
+Needs `make api`, `make worker` and `make zip-worker` with FACE_ENGINE=fake. Creates a new event every run.
 """
 
+import io
 import secrets
+import zipfile
 
 import httpx
+from PIL import Image
 
-from lib.api import Api, Json, sign_in, upload, wait_until_processed, wait_until_ready
+from lib.api import Api, Json, sign_in, upload, wait_for_zip, wait_until_processed, wait_until_ready
 from lib.images import PNG, WEBP, GeneratedImage, generate
 
 ONLY_PRIVATE_PERSON = 5
+PHONE_SIDE = 2048
 
 
 def check(condition: bool, label: str) -> None:
@@ -45,6 +49,55 @@ def search(guest: Api, slug: str, selfie: GeneratedImage) -> tuple[str, set[str]
     matches = list(guest.items(f"/public/events/{slug}/searches/{search_id}/photos"))
     check(response.json()["match_count"] == len(matches), "match_count equals the number of paged matches")
     return search_id, ids(matches)
+
+
+def zip_entries(download: Json) -> dict[str, bytes]:
+    """Every file of every part, with each ZIP's own checksums verified."""
+    entries: dict[str, bytes] = {}
+    for part in download["parts"]:
+        response = httpx.get(part["url"], timeout=60)
+        check(response.status_code == 200 and len(response.content) == part["bytes"], "a ZIP part downloads whole")
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            check(archive.testzip() is None, "the ZIP checksums are right")
+            check(len(archive.namelist()) == part["photo_count"], "a part holds the photos it says it holds")
+            entries.update({name: archive.read(name) for name in archive.namelist()})
+    return entries
+
+
+def check_zips(guest: Api, stranger: Api, slug: str, search_id: str, expected: list[GeneratedImage]) -> str:
+    """Phone and original ZIPs of a search's matches. Returns one download's id."""
+    base = f"/public/events/{slug}/downloads"
+    wanted = {"scope": "matches", "search_id": search_id}
+    refused = stranger.send("POST", base, json=wanted)
+    check(refused.status_code == 404, "another guest cannot ask for a ZIP of this search")
+
+    phone = guest.call("POST", base, json=wanted)
+    check(phone["quality"] == "phone", "a ZIP is phone size unless asked otherwise")
+    entries = zip_entries(wait_for_zip(guest, slug, phone["id"]))
+    check(
+        set(entries) == {f"{image.filename.rsplit('.', 1)[0]}.jpg" for image in expected},
+        "the phone ZIP holds exactly the matched photos, as JPEG",
+    )
+    for image in expected:
+        with Image.open(io.BytesIO(entries[f"{image.filename.rsplit('.', 1)[0]}.jpg"])) as preview:
+            check(
+                preview.format == "JPEG"
+                and max(preview.size) <= PHONE_SIDE
+                and (preview.width > preview.height) == (image.width > image.height),
+                "a phone ZIP entry is an upright preview",
+            )
+
+    original = guest.call("POST", base, json={**wanted, "quality": "original"})
+    check(original["id"] != phone["id"], "original size is a separate download")
+    entries = zip_entries(wait_for_zip(guest, slug, original["id"]))
+    check(
+        entries == {image.filename: image.data for image in expected},
+        "the original ZIP holds the uploaded bytes under their file names",
+    )
+    check(guest.call("POST", base, json=wanted)["id"] == phone["id"], "asking again reuses the ready ZIP")
+    check(stranger.send("GET", f"{base}/{phone['id']}").status_code == 404, "another guest cannot read this ZIP")
+    check(Api().send("GET", f"{base}/{phone['id']}").status_code == 401, "a ZIP needs guest entry")
+    return phone["id"]
 
 
 def main() -> None:
@@ -160,6 +213,12 @@ def main() -> None:
     other = stranger.send("GET", f"{base}/searches/{search_id}/photos")
     check(other.status_code == 404, "another guest cannot read this search")
 
+    matched = [image for image, photo_id in zip(public_images, public_ids, strict=True) if photo_id in matches]
+    zip_id = check_zips(visitor, stranger, slug, search_id, matched)
+    mixed = {"photo_ids": [public_ids[0], private_ids[0]]}
+    sneaked = visitor.send("POST", f"{base}/downloads", json=mixed)
+    check(sneaked.status_code == 404, "a ZIP cannot include a private photo before unlock")
+
     feedback = {"photo_id": public_ids[0], "verdict": "not_me"}
     visitor.call("POST", f"{base}/searches/{search_id}/feedback", json=feedback)
     remaining = ids(list(visitor.items(f"{base}/searches/{search_id}/photos")))
@@ -183,13 +242,22 @@ def main() -> None:
         "an unlocked guest browses everything",
     )
     visitor.call("POST", f"{base}/photos/{private_ids[0]}/download")
+    unlocked_zip = visitor.call("POST", f"{base}/downloads", json={**mixed, "quality": "original"})
+    entries = zip_entries(wait_for_zip(visitor, slug, unlocked_zip["id"]))
+    check(
+        entries == {image.filename: image.data for image in (public_images[0], private_images[0])},
+        "an unlocked guest can zip private photos",
+    )
     studio.call("POST", f"/events/{event_id}/unlock-code")
     rotated = visitor.send("POST", f"{base}/photos/{private_ids[0]}/download")
     check(rotated.status_code == 404, "a new code ends existing unlocks")
+    ended = visitor.call("GET", f"{base}/downloads/{unlocked_zip['id']}")
+    check(ended["status"] == "expired" and ended["parts"] == [], "a new code ends a ZIP with private photos")
 
     visitor.call("DELETE", f"{base}/session/data")
     erased = visitor.send("GET", f"{base}/searches/{search_id}/photos")
     check(erased.status_code in {401, 404}, "erasing session data removes the searches")
+    check(visitor.call("GET", f"{base}/downloads/{zip_id}")["status"] == "expired", "erasing ends the ZIPs")
 
     stats = studio.call("GET", f"/events/{event_id}/stats")
     check({"funnel", "matching", "library", "cost"} <= stats.keys(), "statistics return all four sections")

@@ -9,6 +9,7 @@ back. It says nothing about matching quality; `pytest -m model` does that with t
 # pyright: reportUnknownArgumentType=false
 
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,7 @@ import pytest
 from onnx import TensorProto, helper, numpy_helper
 from PIL import Image
 
-from photo_api.adapters.face.insightface import InsightFaceEngine
+from photo_api.adapters.face.insightface import InsightFaceEngine, physical_cores
 from photo_api.adapters.face.model_files import find_model_files, recogniser_name
 from photo_api.core.ports import EMBEDDING_SIZE
 
@@ -107,7 +108,20 @@ def test_only_two_files_load_without_the_arena_and_faces_come_back(pack: Path) -
     models = engine._analysis.models  # pyright: ignore[reportPrivateUsage]
     assert sorted(models) == ["detection", "recognition"]
     for model in models.values():
-        assert model.session.get_session_options().enable_cpu_mem_arena is False
+        options = model.session.get_session_options()
+        assert options.enable_cpu_mem_arena is False
+        assert options.intra_op_num_threads == physical_cores(os.sched_getaffinity(0))
+
+
+def test_threads_are_counted_per_physical_core_of_the_allowed_cpus(tmp_path: Path) -> None:
+    for cpu, siblings in enumerate(["0-1", "0-1", "2-3", "2-3", "4", "5"]):
+        topology = tmp_path / f"cpu{cpu}" / "topology"
+        topology.mkdir(parents=True)
+        (topology / "thread_siblings_list").write_text(siblings)
+
+    assert physical_cores([0, 1, 2, 3], tmp_path) == 2
+    assert physical_cores([2, 4, 5], tmp_path) == 3
+    assert physical_cores([9], tmp_path) == 0
 
 
 def test_buffalo_l_and_m_share_a_model_name() -> None:
