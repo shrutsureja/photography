@@ -101,7 +101,7 @@ api-types: ## Regenerate the web API types from the OpenAPI schema
 	$(PHOTO) openapi --out $(SCHEMA)
 	API_OPENAPI_URL=$(SCHEMA) $(LOCAL) bash -c 'cd $(WEB) && exec pnpm run api-types'
 
-check: check-api check-web docs-check ## Lint, types, tests, build and docs mapping
+check: check-api check-web docs-check ## Lint, types, tests, build and docs links
 
 ifneq ($(HAS_API),)
 # The tests start their own throwaway Postgres: they need Docker, not 'make up'.
@@ -126,7 +126,7 @@ check-web:
 	@echo "check-web: skipped, $(WEB) is not there yet"
 endif
 
-docs-check: ## Docs exist, are indexed and changed with their code
+docs-check: ## Doc links work and every doc is indexed
 	python3 .claude/scripts/check_docs.py
 
 check-infra: ## Compose, Caddyfile, shell scripts, deploy script and seed images (needs Docker)

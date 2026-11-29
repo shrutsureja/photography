@@ -17,8 +17,9 @@ containers start. Postgres is dumped nightly to a separate prefix of the bucket.
 | `tests/` | Run by `make check-infra` and `make check-stack` |
 
 - Only Caddy publishes ports (80, 443). Postgres sits on an internal network with no route to the internet.
-- Memory limits add up to about 6.8 GB: API 2 GB, worker 2.4 GB, Postgres 1.5 GB, web 512 MB, backup 256 MB,
-  Caddy 128 MB. Building images needs more for a few minutes, hence the swap in the checklist.
+- Memory limits add up to about 4.1 GB: API and worker 900 MB each ([decisions](../decisions.md)), Postgres
+  1.5 GB, web 512 MB, backup 256 MB, Caddy 128 MB. The worker gets a smaller CPU share so guests come first.
+  Building images needs more memory for a few minutes, hence the swap in the checklist.
 - Container logs rotate at 10 MB, five files. Caddy logs drop query strings, event slugs, headers and client
   addresses; the API runs without an access log; Postgres logs neither parameters nor failed statements.
 - The face model downloads to the `models` volume on first use and survives deploys.
@@ -93,7 +94,9 @@ Only the owner can do these: they need accounts, money or secrets. In order.
 - [ ] The morning after the first night, `./infra/restore.sh list` shows a dump. Restore it once (below).
 - [ ] Set `DEPLOY_ENABLED` to `false` for the event days.
 - [ ] Originals are also kept somewhere other than the bucket.
-- [ ] The face model licence is settled ([decision 0004](../decisions/0004-face-model.md)).
+- [ ] A free uptime monitor outside the server checks `https://<host>/api/v1/health` and `/api/v1/ready` and alerts
+  your phones.
+- [ ] Nobody is charged while the face model is `buffalo_l` ([decisions](../decisions.md)).
 - [ ] On the agreed deletion date: `./infra/compose.sh exec api photo event purge <slug>`, **then delete the dumps**
   under `backups/db/` that are older than the purge. They hold phone numbers and face embeddings.
 

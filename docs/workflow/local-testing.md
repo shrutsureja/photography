@@ -50,7 +50,7 @@ one background colour, which is what the fake face engine matches on. They need 
 
 | Command | Covers | Needs |
 |---|---|---|
-| `make check` | API lint, format, types, tests; web lint, typecheck, tests, build; docs check. A missing app is skipped with a message | Docker (API tests start their own Postgres) |
+| `make check` | API lint, format, types, tests; web lint, typecheck, tests, build; doc links. A missing app is skipped with a message | Docker (API tests start their own Postgres) |
 | `make check-infra` | Shell scripts, both compose files, Caddyfile and its log redaction, the deploy script with each failure, helper tests | Docker |
 | `make check-stack` | Presigned PUT and GET and CORS against the bucket; backup, restore and database swap with the production files | `make up` |
 
@@ -74,7 +74,7 @@ make worker FACE_ENGINE=insightface
 make ingest EVENT=<slug> FOLDER=<name> DIR=testing/photos
 ```
 
-The first run downloads the model; read [decision 0004](../decisions/0004-face-model.md) about its licence.
+The first run downloads the model; its licence is non-commercial ([decisions](../decisions.md)).
 Faces indexed by the fake engine do not match real ones, so `make reset` first.
 
 ## Limits

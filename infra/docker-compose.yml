@@ -28,7 +28,7 @@ x-app-env: &app-env
   DATABASE_POOLED: ${DATABASE_POOLED:-false}
   FACE_ENGINE: ${FACE_ENGINE:-insightface}
   FACE_MODEL: ${FACE_MODEL:-buffalo_l}
-  FACE_CONCURRENCY: ${FACE_CONCURRENCY:-1}
+  FACE_CONCURRENCY: ${FACE_CONCURRENCY:-2}
   PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN in infra/.env}
   COOKIE_SECURE: "true"
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -112,7 +112,8 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
-    mem_limit: 2g
+    # Measured model memory: docs/decisions.md.
+    mem_limit: 900m
     networks: [edge, data]
 
   worker:
@@ -127,7 +128,9 @@ services:
       db:
         condition: service_healthy
     stop_grace_period: 60s
-    mem_limit: 2500m
+    mem_limit: 900m
+    # A quarter of the default CPU share: guests' searches come before indexing.
+    cpu_shares: 256
     networks: [edge, data]
 
   migrate:
