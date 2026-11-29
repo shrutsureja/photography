@@ -12,6 +12,7 @@ only what the server cannot see, through one endpoint with an allow-list of name
 | `search_completed` | server | matches, best distance, embed ms, query ms |
 | `photo_viewed` | browser | own or all |
 | `download_requested` | server | bytes, own or all |
+| `zip_requested`, `zip_ready` | server | bytes, photos, quality |
 | `match_rejected` | server | distance |
 | `unlock_succeeded`, `unlock_failed` | server | |
 
@@ -22,7 +23,7 @@ number, no third-party script.
 
 ## Statistics screen
 - **Funnel**: opened, entered, consented, searched, matched, downloaded, as distinct visitors. "Searched" means a
-  selfie was sent: completed or rejected, except for missing consent.
+  selfie was sent: completed or rejected, except for missing consent. "Downloaded" includes a ZIP that became ready.
 - **Matching**: searches, zero-match rate, rejections by reason, "not me" rate, p50 and p95 time.
 - **Library**: photos by state and folder visibility, faces, faces per photo.
 - **Cost inputs**: bytes by variant, bytes per photo, faces table bytes per row (all events), CPU seconds per

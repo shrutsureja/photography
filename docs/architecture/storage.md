@@ -21,10 +21,14 @@ No code changes, because the database stores keys, never URLs.
 `STORAGE_PUBLIC_ENDPOINT_URL` is the host written into signed URLs; the server itself talks to
 `STORAGE_ENDPOINT_URL`. With no access keys set, boto3 uses its usual chain (for example an instance role).
 
+ZIP downloads live under `events/{event}/downloads/` and the worker deletes them after 48 hours. Add a bucket
+lifecycle rule that aborts unfinished multipart uploads after a day, for the rare one no worker recorded.
+
 Run `photo doctor` against the real bucket after any change. `uv run pytest -m s3` covers the local server.
 
 ## Allowed subset
-Presigned PUT and GET, HEAD, GET, PUT, DELETE, ListObjectsV2. No POST policies (R2 has none), ACLs or tagging
+Presigned PUT and GET, HEAD, GET, PUT, DELETE, ListObjectsV2, multipart upload (create, equal-sized parts, complete,
+abort). No POST policies (R2 has none), ACLs or tagging
 (R2 has neither), storage classes or SSE options. A presigned PUT cannot cap the size, so `complete` HEADs the object.
 Set `request_checksum_calculation` and `response_checksum_validation` to `when_required`. R2 presigned URLs do not
 work on custom domains. Presigned URLs go to the bucket host, so the bucket needs CORS for `PUT` and `GET` from

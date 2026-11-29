@@ -17,11 +17,11 @@ apps/api/
     adapters/face/       insightface.py, providers.py, fake.py (tests and seed)
     http/                error shape, middleware, cookies, selfie reader, dependencies
     features/<name>/     router.py  service.py  repository.py  models.py  schemas.py
-    worker/              job queue, claim loop, process_photo
+    worker/              job queue, claim loop, process_photo, build_zip
   tests/                 unit/  integration/  model/
 ```
 
-Features: `auth`, `events`, `photos`, `guests`, `search`, `gallery`, `analytics`, `ops`.
+Features: `auth`, `events`, `photos`, `guests`, `search`, `gallery`, `downloads`, `analytics`, `ops`.
 A feature may call another feature's service, never its repository. `models.py` holds frozen dataclasses,
 `schemas.py` the Pydantic request and response shapes.
 
@@ -31,7 +31,7 @@ A feature may call another feature's service, never its repository. `models.py` 
 | Command (in `apps/api`) | Does |
 |---|---|
 | `uv run uvicorn photo_api.main:create_app --factory --no-access-log` | API. The flag matters: paths carry the share token |
-| `uv run photo worker` | Processes uploaded photos until SIGINT or SIGTERM |
+| `uv run photo worker [--kinds process_photo build_zip]` | Processes photos and builds ZIPs until SIGINT or SIGTERM. One photo at a time, `ZIP_CONCURRENCY` (3) ZIPs at once |
 | `uv run photo migrate up` / `status` | SQL migrations |
 | `uv run photo user create --email <e>` | Password is prompted, or read from stdin with `--password-stdin` |
 | `uv run photo event list` / `purge <slug>` | Events; purge asks for the slug unless `--yes` |
@@ -46,7 +46,10 @@ process user on first load; run `photo doctor` once on a new server so no guest 
 ## Rules the code relies on
 - **Transactions.** Services open them through the `Transactor` port; every repository call inside joins the same
   connection. Rate limit counters are written outside them, so a failed attempt is not rolled back.
-- **Lock order** is event, photo, job. A job's `attempts` is its fencing token: only the latest claim records.
+- **Lock order** is event, photo (or download), job. A job's `attempts` is its fencing token: only the latest claim
+  records. A ZIP build renews its lease after every 8 MB piece.
+- **ZIP builds** stream from the bucket back into it, about 20 MB of memory each. Only a `build_zip` worker deletes
+  expired ZIPs, so one must be running.
 - **Logs** are one JSON object per line on stdout, with `request_id`, `job_id`, `event_id`, route, status and
   `duration_ms` where they apply. They name the route template, never the path. Errors are logged as type and call
   stack without the message, which can quote row values. Uvicorn's access log is disabled in code too.

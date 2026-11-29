@@ -14,9 +14,9 @@ flowchart LR
   G == presigned GET ==> S
 ```
 
-- **API** holds no files and no state. It also runs the face model for selfies, one at a time by default.
+- **API** holds no files and no state. It also runs the face model for selfies, two at a time by default.
 - **Worker** is the same Python package with a different command. It claims jobs from Postgres.
-- **Photos never pass through our server** except when the worker reads an original to process it.
+- **Photos never pass through our server** except when the worker reads one to process it or to put it in a ZIP.
 - **Same origin**: Caddy serves web on `/` and the API on `/api`, so cookies work without CORS.
 
 ## What can be swapped, and how
@@ -34,5 +34,5 @@ Feature to component map:
 | [Events and sharing](../features/events-sharing.md) | events | auth, events, guests | | users, sessions, events, folders, guests, rate_limits |
 | [Upload](../features/upload-processing.md) | upload | photos | process_photo | photos, jobs |
 | [Face search](../features/face-search.md) | search | search | | faces, searches, search_matches |
-| [Gallery](../features/gallery-download.md) | gallery | gallery | | photos, match_feedback |
+| [Gallery](../features/gallery-download.md) | gallery | gallery, downloads | build_zip | photos, match_feedback, downloads |
 | [Analytics](../features/analytics.md) | analytics | analytics | | analytics_events |

@@ -10,7 +10,8 @@ A photographer sees only their own events; anything else is 404.
 ## Event
 `draft` or `published`. A draft is invisible to guests: every guest path answers 404. The link is `/e/{slug}`; the
 slug is a readable prefix plus 8 random characters so it cannot be guessed. The QR encodes the same link.
-New events have `browse_public` on.
+New events have `browse_public` on. Each event has a theme, one of `EventTheme` in `settings.py` (default
+`classic`); the web app defines the looks.
 
 ## Folders
 Every photo is in exactly one folder. A folder is `public` or `private`, and changing it takes effect on the

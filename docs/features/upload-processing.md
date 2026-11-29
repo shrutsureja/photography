@@ -12,8 +12,8 @@ walks the directory, skips hidden files, empty files and files over 60 MB, and e
 JPEG, PNG and WebP, up to 60 MB each, 120 million pixels at most.
 
 ## Processing: `process_photo`
-Read original, check its size and sha256, fix orientation, convert to sRGB, write `preview` (1600 px) and `thumb`
-(480 px) as WebP with metadata stripped, detect faces, save faces and status in one transaction.
+Read original, check its size and sha256, fix orientation, convert to sRGB, write `preview` (2048 px JPEG, quality
+85) and `thumb` (480 px WebP) with metadata stripped, detect faces, save faces and status in one transaction.
 States: `pending_upload -> uploaded -> processing -> ready | failed`. Three attempts, 30 and 60 seconds apart,
 then `failed` with a reason. A crashed worker's lease expires after 5 minutes and the job is claimed again.
 Running a job twice changes nothing.

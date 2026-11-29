@@ -52,9 +52,9 @@ A second exact scan over `halfvec(512)` took 14 ms and the table was 34 MB again
 so treat the size as solid and the time as indicative.
 
 ## Deletion
-- A guest can erase their own session's searches, matches and consent.
+- A guest can erase their own session's searches, matches and consent; their ZIP downloads expire.
 - `photo event purge <slug>` deletes the event's faces, matches, feedback and guests, unpublishes it and ends
-  unlocks. Photos and anonymous search counts stay. A purged event never gets faces again, even from photos
+  unlocks. Guests' ZIP files are deleted by the worker. Photos and anonymous search counts stay. A purged event never gets faces again, even from photos
   uploaded later. The agreed date goes in the event record.
 - Database backups made before a purge still contain the faces until they expire.
 
