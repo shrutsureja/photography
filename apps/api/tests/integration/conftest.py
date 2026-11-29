@@ -12,7 +12,14 @@ from photo_api.db import migrate
 # The cleanup sidecar is another image to download; the context manager below removes the container.
 os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
 
+from harness import FakeClock, World
 from testcontainers.community.postgres import PostgresContainer
+
+from photo_api.adapters.face.fake import FakeFaceEngine
+from photo_api.adapters.storage.memory import MemoryStorage
+from photo_api.container import build_container
+from photo_api.main import create_app
+from support import make_settings
 
 IMAGE = "pgvector/pgvector:pg16"
 
@@ -52,3 +59,17 @@ def migrated_template(postgres_server: str) -> str:
 def database_url(postgres_server: str, migrated_template: str) -> str:
     """A fresh, migrated database for one test."""
     return _create_database(postgres_server, migrated_template)
+
+
+@pytest.fixture
+def world(database_url: str) -> Generator[World]:
+    storage = MemoryStorage()
+    clock = FakeClock()
+    container = build_container(
+        make_settings(database_url=database_url),
+        clock=clock,
+        storage=storage,
+        face_engine=FakeFaceEngine(),
+    )
+    yield World(create_app(container), container, storage, clock, database_url)
+    container.close()

@@ -2,8 +2,12 @@
 
 import argparse
 import getpass
+import signal
 import sys
+import threading
 from collections.abc import Callable, Sequence
+from pathlib import Path
+from types import FrameType
 
 from pydantic import ValidationError
 
@@ -14,14 +18,22 @@ from photo_api.doctor import run_checks
 from photo_api.logs import configure_logging
 from photo_api.settings import Settings, load_settings
 
-Command = Callable[[argparse.Namespace, Settings], int]
+Command = Callable[[argparse.Namespace], int]
 
 
-def _with_container(
-    run: Callable[[argparse.Namespace, Container], int],
-) -> Command:
-    def command(args: argparse.Namespace, settings: Settings) -> int:
-        container = build_container(settings)
+def _settings() -> Settings:
+    settings = load_settings()
+    configure_logging(settings.log_level)
+    return settings
+
+
+def _with_settings(run: Callable[[argparse.Namespace, Settings], int]) -> Command:
+    return lambda args: run(args, _settings())
+
+
+def _with_container(run: Callable[[argparse.Namespace, Container], int]) -> Command:
+    def command(args: argparse.Namespace) -> int:
+        container = build_container(_settings())
         try:
             return run(args, container)
         finally:
@@ -93,13 +105,52 @@ def _doctor(_: argparse.Namespace, container: Container) -> int:
     return 0 if all(result.ok for result in results) else 1
 
 
+def _ingest(args: argparse.Namespace, container: Container) -> int:
+    directory: Path = args.directory
+    if not directory.is_dir():
+        raise InvalidInputError(f"{directory} is not a directory.")
+    folder = container.events.folder_by_name(args.event, args.folder)
+    summary = container.ingest.run(directory, folder, print)
+    print(
+        f"done: {summary.found} found, {summary.uploaded} uploaded, {summary.duplicates} already there, "
+        f"{summary.skipped} skipped, {summary.failed} failed. The worker processes them now."
+    )
+    return 1 if summary.failed else 0
+
+
+def _reindex(args: argparse.Namespace, container: Container) -> int:
+    if args.event:
+        # Fails clearly on a mistyped slug instead of queueing nothing.
+        container.event_admin.require(args.event)
+    print(f"queued {container.photos.reindex(args.event)} photos")
+    return 0
+
+
+def _worker(_: argparse.Namespace, container: Container) -> int:
+    stop = threading.Event()
+
+    def request_stop(_signal: int, _frame: FrameType | None) -> None:
+        stop.set()
+
+    for received in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(received, request_stop)
+    # Load now so a missing model stops the worker at start instead of failing every photo.
+    container.face_engine.load()
+    print(f"worker ready, face model {container.face_engine.model_name}", flush=True)
+    container.worker.run_forever(stop)
+    print("worker stopped")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="photo", description="Operate the event photo service.")
     commands = parser.add_subparsers(required=True)
 
     migrations = commands.add_parser("migrate", help="database migrations").add_subparsers(required=True)
-    migrations.add_parser("up", help="apply pending migrations").set_defaults(run=_migrate_up)
-    migrations.add_parser("status", help="show applied and pending").set_defaults(run=_migrate_status)
+    migrations.add_parser("up", help="apply pending migrations").set_defaults(run=_with_settings(_migrate_up))
+    migrations.add_parser("status", help="show applied and pending").set_defaults(
+        run=_with_settings(_migrate_status)
+    )
 
     users = commands.add_parser("user", help="photographer accounts").add_subparsers(required=True)
     create = users.add_parser("create", help="create an account; the password is prompted or read from stdin")
@@ -114,6 +165,19 @@ def build_parser() -> argparse.ArgumentParser:
     purge.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     purge.set_defaults(run=_with_container(_event_purge))
 
+    ingest = commands.add_parser("ingest", help="upload a directory of photos into an event folder")
+    ingest.add_argument("--event", required=True, help="the event's slug")
+    ingest.add_argument("--folder", required=True, help="an existing folder's name")
+    ingest.add_argument("directory", type=Path)
+    ingest.set_defaults(run=_with_container(_ingest))
+
+    reindex = commands.add_parser("reindex", help="detect faces again, for one event or all")
+    reindex.add_argument("--event", help="the event's slug; all events when left out")
+    reindex.set_defaults(run=_with_container(_reindex))
+
+    worker = commands.add_parser("worker", help="process uploaded photos until stopped")
+    worker.set_defaults(run=_with_container(_worker))
+
     doctor = commands.add_parser("doctor", help="check database, bucket, presigned URLs and face model")
     doctor.set_defaults(run=_with_container(_doctor))
 
@@ -124,9 +188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     run: Command = args.run
     try:
-        settings = load_settings()
-        configure_logging(settings.log_level)
-        return run(args, settings)
+        return run(args)
     except (DomainError, migrate.MigrationError, ValidationError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

@@ -57,6 +57,9 @@ CREATE TABLE photos (
     timings        jsonb,
     error          text,
     created_at     timestamptz NOT NULL DEFAULT now(),
+    -- Upload accepted, and first time searchable: their difference is a phase 1 measurement.
+    uploaded_at    timestamptz,
+    ready_at       timestamptz,
     UNIQUE (event_id, sha256),
     UNIQUE (id, event_id),
     -- A photo's folder always belongs to the photo's event. NO ACTION lets an event delete cascade to both.

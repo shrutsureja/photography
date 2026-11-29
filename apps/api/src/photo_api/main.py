@@ -1,11 +1,21 @@
 """FastAPI app factory. Importing this must not import insightface or onnxruntime."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
+import anyio
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
 from photo_api.container import Container, build_container
+from photo_api.features.analytics import router as analytics
+from photo_api.features.auth import router as auth
+from photo_api.features.events import router as events
+from photo_api.features.gallery import router as gallery
+from photo_api.features.guests import router as guests
+from photo_api.features.photos import router as photos
+from photo_api.features.search import router as search
 from photo_api.http import health
 from photo_api.http.errors import ErrorResponse, register_error_handlers
 from photo_api.http.middleware import BodyLimitMiddleware, CsrfMiddleware, RequestLogMiddleware
@@ -29,7 +39,14 @@ def create_app(container: Container | None = None) -> FastAPI:
         settings = load_settings()
         configure_logging(settings.log_level)
         container = build_container(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        yield
+        container.close()
+
     app = FastAPI(
+        lifespan=lifespan,
         title="Photo API",
         version="1",
         docs_url=None,
@@ -38,6 +55,7 @@ def create_app(container: Container | None = None) -> FastAPI:
         generate_unique_id_function=_operation_id,
     )
     app.state.container = container
+    app.state.face_limiter = anyio.CapacityLimiter(container.settings.face_concurrency)
     register_error_handlers(app)
     # Added innermost first: the log sees everything, CSRF runs before a body is read.
     app.add_middleware(
@@ -53,5 +71,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     errors: dict[int | str, dict[str, Any]] = {"4XX": {"model": ErrorResponse}}
     api = APIRouter(prefix=API_PREFIX, responses=errors)
     api.include_router(health.router)
+    for feature in (auth, events, photos, guests, search, gallery, analytics):
+        api.include_router(feature.router)
     app.include_router(api)
     return app

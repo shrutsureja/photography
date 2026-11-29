@@ -57,11 +57,11 @@ pythonVersion = "3.12"
 typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"
-extraPaths = ["tests"]
+extraPaths = ["tests", "tests/integration"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "tests/integration"]
 addopts = "-m 'not model and not s3' --strict-markers"
 markers = [
     "model: runs the real InsightFace model; excluded by default",

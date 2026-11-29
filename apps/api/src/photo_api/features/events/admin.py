@@ -16,6 +16,10 @@ class EventAdminService:
     def list_all(self) -> list[EventOverview]:
         return self._repository.list_all()
 
+    def require(self, slug: str) -> None:
+        if not self._repository.slug_exists(slug):
+            raise NotFoundError("No event has that slug.")
+
     def purge(self, slug: str) -> PurgeResult:
         """Deletes faces, matches and guests, and takes the event offline. Photos stay."""
         with self._transactor.transaction():

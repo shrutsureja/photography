@@ -6,17 +6,35 @@ from photo_api.adapters.face.fake import FakeFaceEngine
 from photo_api.adapters.face.insightface import InsightFaceEngine
 from photo_api.adapters.storage.s3_compatible import S3CompatibleStorage
 from photo_api.core.clock import Clock, SystemClock
+from photo_api.core.photo_urls import PhotoUrls
 from photo_api.core.ports import FaceEngine, Storage
 from photo_api.core.rate_limit import RateLimiter
 from photo_api.core.readiness import Readiness
 from photo_api.core.security import SecretHasher
 from photo_api.db.database import Database
 from photo_api.db.rate_limit_store import PostgresRateLimitStore
+from photo_api.features.analytics.repository import AnalyticsRepository
+from photo_api.features.analytics.service import AnalyticsService
 from photo_api.features.auth.repository import AuthRepository
 from photo_api.features.auth.service import AuthService
 from photo_api.features.events.admin import EventAdminService
 from photo_api.features.events.admin_repository import EventAdminRepository
+from photo_api.features.events.repository import EventRepository
+from photo_api.features.events.service import EventsService
+from photo_api.features.gallery.repository import GalleryRepository
+from photo_api.features.gallery.service import GalleryService
+from photo_api.features.guests.repository import GuestRepository
+from photo_api.features.guests.service import GuestsService
+from photo_api.features.photos.ingest import Ingest
+from photo_api.features.photos.processing_repository import ProcessingRepository
+from photo_api.features.photos.repository import PhotoRepository
+from photo_api.features.photos.service import PhotosService
+from photo_api.features.search.repository import SearchRepository
+from photo_api.features.search.service import SearchService
 from photo_api.settings import FaceEngineName, Settings
+from photo_api.worker.loop import Worker
+from photo_api.worker.process_photo import PhotoProcessor
+from photo_api.worker.repository import JobRepository
 
 
 @dataclass(frozen=True)
@@ -28,7 +46,16 @@ class Container:
     face_engine: FaceEngine
     readiness: Readiness
     auth: AuthService
+    events: EventsService
     event_admin: EventAdminService
+    photos: PhotosService
+    ingest: Ingest
+    jobs: JobRepository
+    worker: Worker
+    guests: GuestsService
+    gallery: GalleryService
+    search: SearchService
+    analytics: AnalyticsService
 
     def close(self) -> None:
         self.db.close()
@@ -68,17 +95,41 @@ def build_container(
 ) -> Container:
     """Builds everything without connecting to anything."""
     clock = clock or SystemClock()
+    storage = storage or build_storage(settings)
+    engine = face_engine or build_face_engine(settings)
     db = Database(settings.database_url.get_secret_value(), pooled=settings.database_pooled)
     hasher = SecretHasher()
     limiter = RateLimiter(PostgresRateLimitStore(db), clock)
-    storage = storage or build_storage(settings)
+    urls = PhotoUrls(storage, clock)
+    jobs = JobRepository(db)
+
+    events = EventsService(EventRepository(db), db, hasher, settings.public_base_url)
+    analytics = AnalyticsService(AnalyticsRepository(db), events)
+    photos = PhotosService(PhotoRepository(db), events, jobs, storage, urls, db, clock)
+    processor = PhotoProcessor(
+        ProcessingRepository(db), jobs, storage, engine, db, decode_side=settings.max_image_side
+    )
+    gallery = GalleryService(GalleryRepository(db), analytics, storage, urls, clock)
+    search = SearchService(
+        SearchRepository(db), engine, gallery, analytics, db, decode_side=settings.max_image_side
+    )
+    guests = GuestsService(GuestRepository(db), events, analytics, search, hasher, limiter, db, clock)
     return Container(
         settings=settings,
         clock=clock,
         db=db,
         storage=storage,
-        face_engine=face_engine or build_face_engine(settings),
+        face_engine=engine,
         readiness=Readiness(db.ping, storage),
         auth=AuthService(AuthRepository(db), hasher, limiter, clock),
+        events=events,
         event_admin=EventAdminService(EventAdminRepository(db), db, clock),
+        photos=photos,
+        ingest=Ingest(photos, storage),
+        jobs=jobs,
+        worker=Worker(jobs, processor),
+        guests=guests,
+        gallery=gallery,
+        search=search,
+        analytics=analytics,
     )

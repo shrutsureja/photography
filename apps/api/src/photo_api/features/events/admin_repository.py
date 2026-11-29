@@ -28,6 +28,10 @@ class EventAdminRepository:
             )
             return cursor.fetchall()
 
+    def slug_exists(self, slug: str) -> bool:
+        with self._db.connection() as conn:
+            return conn.execute("SELECT 1 FROM events WHERE slug = %s", (slug,)).fetchone() is not None
+
     def close_for_purge(self, slug: str, now: datetime) -> uuid.UUID | None:
         """Takes the event offline and locks its row, so no worker can add faces afterwards."""
         with self._db.connection() as conn:
@@ -47,6 +51,10 @@ class EventAdminRepository:
         params = {"event": event_id}
         with self._db.connection() as conn:
             faces = conn.execute("DELETE FROM faces WHERE event_id = %(event)s", params).rowcount
+            # Guests go before their results. Deleting a guest cascades to their sessions, which waits for
+            # a search that is being saved right now, so its matches are included below.
+            # The anonymous search rows stay for the statistics.
+            guests = conn.execute("DELETE FROM guests WHERE event_id = %(event)s", params).rowcount
             conn.execute(
                 """
                 DELETE FROM match_feedback f USING searches s
@@ -61,6 +69,4 @@ class EventAdminRepository:
                 """,
                 params,
             ).rowcount
-            # Cascades to guest sessions; the anonymous search rows stay for the statistics.
-            guests = conn.execute("DELETE FROM guests WHERE event_id = %(event)s", params).rowcount
         return PurgeResult(faces=faces, guests=guests, matches=matches)
