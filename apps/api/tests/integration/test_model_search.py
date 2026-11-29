@@ -64,9 +64,7 @@ def _jpeg(image: Image.Image, quality: int = 92) -> bytes:
     return buffer.getvalue()
 
 
-def test_a_face_crop_finds_exactly_that_persons_photos(
-    model_world: World, engine: InsightFaceEngine
-) -> None:
+def test_a_face_crop_finds_exactly_that_persons_photos(model_world: World, engine: InsightFaceEngine) -> None:
     from insightface.data import get_image
 
     # insightface returns BGR, as OpenCV reads it.
