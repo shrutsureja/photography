@@ -2,6 +2,7 @@
 
 import argparse
 import getpass
+import logging
 import signal
 import sys
 import threading
@@ -18,6 +19,8 @@ from photo_api.doctor import run_checks
 from photo_api.logs import configure_logging
 from photo_api.openapi import openapi_json
 from photo_api.settings import Settings, load_settings
+
+_log = logging.getLogger(__name__)
 
 Command = Callable[[argparse.Namespace], int]
 
@@ -137,9 +140,9 @@ def _worker(_: argparse.Namespace, container: Container) -> int:
         signal.signal(received, request_stop)
     # Load now so a missing model stops the worker at start instead of failing every photo.
     container.face_engine.load()
-    print(f"worker ready, face model {container.face_engine.model_name}", flush=True)
+    _log.info("worker ready, face model %s", container.face_engine.model_name)
     container.worker.run_forever(stop)
-    print("worker stopped")
+    _log.info("worker stopped")
     return 0
 
 

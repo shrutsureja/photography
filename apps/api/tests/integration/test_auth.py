@@ -34,7 +34,8 @@ def test_a_wrong_password_and_an_unknown_email_look_the_same(world: World) -> No
     wrong = client.post(LOGIN, json={"email": EMAIL, "password": "wrong password"})
     unknown = client.post(LOGIN, json={"email": "nobody@example.com", "password": "wrong password"})
 
-    assert wrong.json() == unknown.json()
+    first, second = wrong.json()["error"], unknown.json()["error"]
+    assert first | {"request_id": None} == second | {"request_id": None}
     assert error_code(wrong) == (401, "invalid_credentials")
 
 

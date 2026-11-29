@@ -21,7 +21,7 @@ apps/api/
   tests/                 unit/  integration/  model/
 ```
 
-Features: `auth`, `events`, `photos`, `guests`, `search`, `gallery`, `analytics`.
+Features: `auth`, `events`, `photos`, `guests`, `search`, `gallery`, `analytics`, `ops`.
 A feature may call another feature's service, never its repository. `models.py` holds frozen dataclasses,
 `schemas.py` the Pydantic request and response shapes.
 
@@ -47,8 +47,9 @@ process user on first load; run `photo doctor` once on a new server so no guest 
 - **Transactions.** Services open them through the `Transactor` port; every repository call inside joins the same
   connection. Rate limit counters are written outside them, so a failed attempt is not rolled back.
 - **Lock order** is event, photo, job. A job's `attempts` is its fencing token: only the latest claim records.
-- **Logs** name the route template, never the path. Errors are logged as type and call stack without the
-  message, which can quote row values. Uvicorn's access log is disabled in code too.
+- **Logs** are one JSON object per line on stdout, with `request_id`, `job_id`, `event_id`, route, status and
+  `duration_ms` where they apply. They name the route template, never the path. Errors are logged as type and call
+  stack without the message, which can quote row values. Uvicorn's access log is disabled in code too.
 - **Selfies** are parsed from the raw body in memory (`http/selfie.py`). FastAPI's file parameters would spool
   large uploads to disk. Face work runs on its own thread limit (`FACE_CONCURRENCY`, default 2), so a queue of
   selfies does not stall other requests; with 20 already waiting the next gets `503 busy` and `Retry-After`.

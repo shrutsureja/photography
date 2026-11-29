@@ -154,7 +154,7 @@ def test_worker_loads_the_model_then_runs(
 
     assert cli.main(["worker"]) == 0
 
-    assert "worker ready, face model fake-patches" in capsys.readouterr().out
+    assert '"message": "worker ready, face model fake-patches"' in capsys.readouterr().out
 
 
 def test_openapi_needs_no_environment(

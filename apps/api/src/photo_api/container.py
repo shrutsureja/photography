@@ -25,6 +25,8 @@ from photo_api.features.gallery.repository import GalleryRepository
 from photo_api.features.gallery.service import GalleryService
 from photo_api.features.guests.repository import GuestRepository
 from photo_api.features.guests.service import GuestsService
+from photo_api.features.ops.repository import OpsRepository
+from photo_api.features.ops.service import OpsService
 from photo_api.features.photos.ingest import Ingest
 from photo_api.features.photos.processing_repository import ProcessingRepository
 from photo_api.features.photos.repository import PhotoRepository
@@ -56,6 +58,7 @@ class Container:
     gallery: GalleryService
     search: SearchService
     analytics: AnalyticsService
+    ops: OpsService
 
     def close(self) -> None:
         self.db.close()
@@ -132,4 +135,5 @@ def build_container(
         gallery=gallery,
         search=search,
         analytics=analytics,
+        ops=OpsService(OpsRepository(db)),
     )

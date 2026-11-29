@@ -15,6 +15,7 @@ from photo_api.core.imaging import (
     decode_image,
     encode_webp,
 )
+from photo_api.core.log_context import note_event
 from photo_api.core.object_keys import Variant, object_key
 from photo_api.core.ports import FaceEngine, ObjectNotFoundError, Storage, StorageError, Transactor
 from photo_api.features.photos.models import FailureReason, PhotoStatus
@@ -73,6 +74,7 @@ class PhotoProcessor:
         target = self._start(job)
         if target is None:
             return
+        note_event(target.event_id)
         try:
             result = self._process(target)
         except _ProcessingError as failure:

@@ -1,5 +1,11 @@
 import uuid
+from enum import StrEnum
 from typing import Protocol
+
+
+class JobKind(StrEnum):
+    PROCESS_PHOTO = "process_photo"
+    BUILD_ZIP = "build_zip"
 
 
 class JobQueue(Protocol):

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
 from photo_api.core.errors import DomainError
+from photo_api.core.log_context import current_log_context
 
 _log = logging.getLogger(__name__)
 
@@ -20,6 +21,8 @@ class ErrorBody(BaseModel):
     code: str
     message: str
     details: dict[str, object]
+    # Also in the X-Request-ID header and on this request's log lines.
+    request_id: str | None
 
 
 class ErrorResponse(BaseModel):
@@ -33,7 +36,15 @@ def error_response(
     details: Mapping[str, object] | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
-    body = ErrorResponse(error=ErrorBody(code=code, message=message, details=dict(details or {})))
+    context = current_log_context()
+    body = ErrorResponse(
+        error=ErrorBody(
+            code=code,
+            message=message,
+            details=dict(details or {}),
+            request_id=context.request_id if context else None,
+        )
+    )
     return JSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
 
 

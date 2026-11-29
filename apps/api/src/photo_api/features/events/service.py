@@ -7,6 +7,7 @@ from datetime import date
 
 from photo_api.core.errors import ConflictError, NotFoundError
 from photo_api.core.ids import new_id, random_slug_suffix, random_unlock_code
+from photo_api.core.log_context import note_event
 from photo_api.core.pagination import Page, PageRequest, number_cursor, paginate, time_cursor
 from photo_api.core.ports import Transactor
 from photo_api.core.security import SecretHasher
@@ -54,6 +55,7 @@ class EventsService:
         event = self._repository.find_owned(event_id, owner_id)
         if event is None:
             raise NotFoundError
+        note_event(event.id)
         return event
 
     def list_owned(self, owner_id: uuid.UUID, page: PageRequest) -> Page[EventRecord]:
@@ -76,6 +78,7 @@ class EventsService:
         event = self._repository.find_published(slug)
         if event is None:
             raise NotFoundError
+        note_event(event.id)
         return event
 
     def public_photo_count(self, event_id: uuid.UUID) -> int:

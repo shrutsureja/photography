@@ -2,8 +2,11 @@
 
 import logging
 import threading
+import time
 from datetime import timedelta
 
+from photo_api.core.jobs import JobKind
+from photo_api.core.log_context import LogContext, log_context
 from photo_api.logs import describe_error
 from photo_api.worker.process_photo import PhotoProcessor
 from photo_api.worker.repository import JobRepository
@@ -26,7 +29,17 @@ class Worker:
         job = self._jobs.claim(LEASE)
         if job is None:
             return False
-        self._processor.run(job)
+        with log_context(LogContext(job_id=str(job.id))):
+            started = time.perf_counter()
+            self._processor.run(job)
+            _log.info(
+                "job handled",
+                extra={
+                    "kind": JobKind.PROCESS_PHOTO,
+                    "attempt": job.attempts,
+                    "duration_ms": round((time.perf_counter() - started) * 1000),
+                },
+            )
         return True
 
     def run_forever(self, stop: threading.Event) -> None:

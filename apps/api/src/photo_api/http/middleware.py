@@ -2,11 +2,13 @@
 
 import logging
 import time
+import uuid
 
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from photo_api.core.errors import ForbiddenError, PayloadTooLargeError
+from photo_api.core.log_context import LogContext, log_context
 from photo_api.http.errors import error_response
 from photo_api.logs import describe_error
 
@@ -22,8 +24,16 @@ def _route_template(scope: Scope) -> str:
     return getattr(scope.get("route"), "path", "unmatched")
 
 
+def _path_event(scope: Scope) -> str | None:
+    value = scope.get("path_params", {}).get("event_id")
+    try:
+        return str(uuid.UUID(str(value)))
+    except ValueError:
+        return None
+
+
 class RequestLogMiddleware:
-    """Logs method, route template, status and time, and turns unexpected errors into a safe 500."""
+    """Gives each request an id, logs it, and turns unexpected errors into a safe 500."""
 
     def __init__(self, app: ASGIApp) -> None:
         self._app = app
@@ -32,6 +42,11 @@ class RequestLogMiddleware:
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
+        # Always our own id: one sent by a client could smuggle anything into the logs.
+        with log_context(LogContext(request_id=uuid.uuid4().hex)) as context:
+            await self._handle(scope, receive, send, context)
+
+    async def _handle(self, scope: Scope, receive: Receive, send: Send, context: LogContext) -> None:
         started = time.perf_counter()
         status = 500
         response_started = False
@@ -41,13 +56,17 @@ class RequestLogMiddleware:
             if message["type"] == "http.response.start":
                 status = message["status"]
                 response_started = True
+                MutableHeaders(scope=message)["X-Request-ID"] = context.request_id or ""
             await send(message)
 
         try:
             await self._app(scope, receive, send_wrapper)
         except Exception as error:
             _log.error(
-                "unhandled error on %s %s: %s", scope["method"], _route_template(scope), describe_error(error)
+                "unhandled error on %s %s: %s",
+                scope["method"],
+                _route_template(scope),
+                describe_error(error),
             )
             if response_started:
                 # Nothing safe can be sent now, and re-raising would let the server log the message.
@@ -55,8 +74,16 @@ class RequestLogMiddleware:
             response = error_response(500, "internal_error", "Something went wrong.")
             await response(scope, receive, send_wrapper)
         finally:
-            elapsed_ms = (time.perf_counter() - started) * 1000
-            _log.info("%s %s %s %.0fms", scope["method"], _route_template(scope), status, elapsed_ms)
+            context.event_id = context.event_id or _path_event(scope)
+            _log.info(
+                "request",
+                extra={
+                    "method": scope["method"],
+                    "route": _route_template(scope),
+                    "status": status,
+                    "duration_ms": round((time.perf_counter() - started) * 1000),
+                },
+            )
 
 
 class CsrfMiddleware:
