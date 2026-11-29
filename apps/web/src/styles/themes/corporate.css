@@ -1,0 +1,69 @@
+/* Corporate: clean white and blue with a framed cover, for company events. Always light. */
+@import '@fontsource-variable/source-sans-3/index.css';
+
+[data-theme='corporate'],
+:root:has([data-guest-root][data-theme='corporate']) {
+  color-scheme: light;
+
+  --background: #f7f9fc;
+  --foreground: #14213d;
+  --card: #ffffff;
+  --card-foreground: #14213d;
+  --popover: #ffffff;
+  --popover-foreground: #14213d;
+  --muted: #e3ebfb;
+  --muted-foreground: #44506b;
+
+  --primary: #1d4ed8;
+  --primary-hover: #1b40ac;
+  --primary-foreground: #ffffff;
+  --secondary: #e3ebfb;
+  --secondary-hover: #d3dff8;
+  --secondary-foreground: #14213d;
+  --accent: #e3ebfb;
+  --accent-foreground: #12307a;
+
+  --destructive: #a3221b;
+  --destructive-hover: #861a14;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fbe5e3;
+  --success: #1a6130;
+  --success-soft: #e0f0e4;
+  --warning: #744700;
+  --warning-soft: #fbeecb;
+
+  --border: #d6deee;
+  --input: #66728f;
+  --ring: #1d4ed8;
+  --stage: #0d1526;
+  --stage-foreground: #ffffff;
+  --stage-muted-foreground: #c6d0e8;
+  --overlay: rgb(13 21 38 / 0.62);
+
+  --hero: #f7f9fc;
+  --hero-foreground: #14213d;
+  --cta: #1d4ed8;
+  --cta-hover: #1b40ac;
+  --cta-foreground: #ffffff;
+  --art-1: #e3ebfb;
+  --art-2: #b9ccf5;
+  --art-3: #1d4ed8;
+  --art-foreground: #12307a;
+  --capture-ring: #ffffff;
+
+  --elevation-raised: 0 1px 3px rgb(20 33 61 / 0.16);
+  --elevation-overlay: 0 12px 32px rgb(20 33 61 / 0.22);
+
+  --font-family-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
+  --font-family-heading: var(--font-family-sans);
+  --cover-title-size: 2.5rem;
+  --cover-title-leading: 2.75rem;
+
+  --corner-sm: 0.25rem;
+  --corner-md: 0.375rem;
+  --corner-tile: 0.25rem;
+  --corner-capture: 50%;
+  --corner-control: 0.5rem;
+  --corner-surface: 0.75rem;
+  --tile-gap: 6px;
+}
