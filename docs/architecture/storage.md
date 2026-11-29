@@ -10,8 +10,25 @@ No code changes, because the database stores keys, never URLs.
 | `STORAGE_REGION` | `ap-south-1` | `auto` | `us-east-1` |
 | `STORAGE_FORCE_PATH_STYLE` | false | true | true |
 
+## How the adapter signs URLs
+- **Upload**: presigned PUT valid 2 hours; only `Content-Type` is signed, so the bucket's CORS rule needs to
+  allow that header.
+- **Thumbnails and previews**: valid 6 hours and signed as of the start of the current hour, so the same photo gets
+  the same URL for an hour and the browser caches it. botocore cannot sign for a chosen time, so the adapter
+  re-signs botocore's URL; tests compare the result with botocore's and with a real S3 server.
+- **Downloads**: valid 5 minutes with a `Content-Disposition` file name.
+
+`STORAGE_PUBLIC_ENDPOINT_URL` is the host written into signed URLs; the server itself talks to
+`STORAGE_ENDPOINT_URL`. With no access keys set, boto3 uses its usual chain (for example an instance role).
+
+ZIP downloads live under `events/{event}/downloads/` and the worker deletes them after 48 hours. Add a bucket
+lifecycle rule that aborts unfinished multipart uploads after a day, for the rare one no worker recorded.
+
+Run `photo doctor` against the real bucket after any change. `uv run pytest -m s3` covers the local server.
+
 ## Allowed subset
-Presigned PUT and GET, HEAD, GET, PUT, DELETE, ListObjectsV2. No POST policies (R2 has none), ACLs or tagging
+Presigned PUT and GET, HEAD, GET, PUT, DELETE, ListObjectsV2, multipart upload (create, equal-sized parts, complete,
+abort). No POST policies (R2 has none), ACLs or tagging
 (R2 has neither), storage classes or SSE options. A presigned PUT cannot cap the size, so `complete` HEADs the object.
 Set `request_checksum_calculation` and `response_checksum_validation` to `when_required`. R2 presigned URLs do not
 work on custom domains. Presigned URLs go to the bucket host, so the bucket needs CORS for `PUT` and `GET` from

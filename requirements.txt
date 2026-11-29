@@ -1,9 +1,0 @@
-insightface==0.7.3
-onnxruntime
-opencv-python-headless
-numpy
-psycopg[binary]
-pgvector
-fastapi
-uvicorn[standard]
-python-multipart
