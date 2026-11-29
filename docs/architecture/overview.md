@@ -31,7 +31,7 @@ Feature to component map:
 
 | Feature | Web | API | Worker | Tables |
 |---|---|---|---|---|
-| [Events and sharing](../features/events-sharing.md) | events | auth, events, guests | | users, sessions, events, folders, guests |
+| [Events and sharing](../features/events-sharing.md) | events | auth, events, guests | | users, sessions, events, folders, guests, rate_limits |
 | [Upload](../features/upload-processing.md) | upload | photos | process_photo | photos, jobs |
 | [Face search](../features/face-search.md) | search | search | | faces, searches, search_matches |
 | [Gallery](../features/gallery-download.md) | gallery | gallery | | photos, match_feedback |

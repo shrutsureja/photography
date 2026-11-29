@@ -18,13 +18,17 @@ only what the server cannot see, through one endpoint with an allow-list of name
 A random visitor id in a first-party cookie joins the steps. No IP address, no user agent string, no phone
 number, no third-party script.
 
+`feedback` of kind `missing_photos` is counted from `match_feedback`. Purging an event keeps these rows.
+
 ## Statistics screen
-- **Funnel**: opened, entered, consented, searched, matched, downloaded, as distinct visitors.
+- **Funnel**: opened, entered, consented, searched, matched, downloaded, as distinct visitors. "Searched" means a
+  selfie was sent: completed or rejected, except for missing consent.
 - **Matching**: searches, zero-match rate, rejections by reason, "not me" rate, p50 and p95 time.
 - **Library**: photos by state and folder visibility, faces, faces per photo.
-- **Cost inputs**: bytes by variant, bytes per photo, faces table size, CPU seconds per photo, download bytes.
+- **Cost inputs**: bytes by variant, bytes per photo, faces table bytes per row (all events), CPU seconds per
+  photo, upload-to-searchable time, download requests and bytes.
 
 Every rate shows its numerator and denominator. With a few hundred guests, percentages alone mislead.
 
 ## Code
-API: `features/analytics`. Web: `features/analytics`.
+API: `features/analytics`. Web: `features/analytics`. Shapes: [API contract](../architecture/api-contract.md).
