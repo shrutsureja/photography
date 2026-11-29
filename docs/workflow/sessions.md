@@ -3,13 +3,14 @@
 The boss session briefs and reports. Sub-sessions build. Two sessions running at the same time
 must not own the same path.
 
-| Stream | Owns | Needs |
-|---|---|---|
-| design-system | `apps/web/**` scaffold, tokens, `components/ui`, `docs/architecture/design-system.md` | nothing |
-| backend | `apps/api/**`, removal of the root spike files, backend and feature docs | nothing |
-| local-env | `testing/**`, `infra/**`, `Makefile`, `.github/**`, local-testing and deployment docs | env names below |
-| web-guest | `apps/web/src/app/e`, matching `features/` | design-system, backend |
-| web-studio | `apps/web/src/app/studio`, matching `features/` | design-system, backend |
+| Stream | Owns |
+|---|---|
+| web-guest | `apps/web/src/app/e`, guest `features/`, `styles/`, `components/`, `lib/api/client.ts`, design system doc, `package.json` |
+| web-studio | `apps/web/src/app/studio`, `features/studio-*`, `components/studio/` |
+| backend | `apps/api`, `testing/`, backend and feature docs |
+| ops (later) | `infra/`, `.github/`, observability |
+
+`apps/web/src/lib/api/` types are generated. If the API changes, the backend stream regenerates them.
 
 `docs/README.md`, `CLAUDE.md` and `.claude/` belong to the boss session. Need a change there? Say so in the PR.
 
