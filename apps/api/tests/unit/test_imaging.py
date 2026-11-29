@@ -4,7 +4,7 @@ import zlib
 from datetime import UTC, datetime
 
 import pytest
-from PIL import Image, ImageCms
+from PIL import Image, ImageCms, ImageOps
 
 from images import ASHA, Patch, picture
 from photo_api.core.imaging import (
@@ -48,6 +48,27 @@ def test_huge_images_are_refused_before_decoding(width: int, height: int) -> Non
 def test_broken_or_unsupported_files_are_unreadable(data: bytes) -> None:
     with pytest.raises(ImageUnreadableError):
         decode_image(data, max_pixels=SELFIE_MAX_PIXELS)
+
+
+@pytest.mark.parametrize("size", [(6000, 4000), (4000, 6000)])
+def test_large_jpegs_are_decoded_at_a_reduced_size(
+    size: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asking Pillow for a square left a 24 MP photo at full size, hundreds of megabytes at the peak."""
+    loaded: list[tuple[int, int]] = []
+    transpose = ImageOps.exif_transpose
+
+    def spy(image: Image.Image) -> Image.Image:
+        loaded.append(image.size)
+        return transpose(image)
+
+    monkeypatch.setattr(ImageOps, "exif_transpose", spy)
+
+    decoded = decode_image(picture(size=size), max_pixels=SELFIE_MAX_PIXELS, max_side=2048)
+
+    assert loaded == [(size[0] // 2, size[1] // 2)]
+    assert max(decoded.image.size) == 2048
+    assert (decoded.width, decoded.height) == size
 
 
 def test_orientation_is_applied_and_original_size_reported() -> None:

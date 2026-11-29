@@ -7,6 +7,7 @@
 import logging
 import os
 import threading
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,28 @@ _log = logging.getLogger(__name__)
 # insightface imports albumentations, which otherwise asks PyPI for a newer version when imported.
 # Set here, before anything can import insightface.
 os.environ.setdefault("NO_ALBUMENTATIONS_UPDATE", "1")
+
+_CPU_TOPOLOGY = Path("/sys/devices/system/cpu")
+
+
+def physical_cores(cpus: Iterable[int], topology: Path = _CPU_TOPOLOGY) -> int:
+    """How many physical cores these CPUs are on, or 0 where the system does not say.
+
+    onnxruntime starts one thread per core of the whole machine, even where the process may use only part of
+    it: limited to four CPUs of sixteen, a photo took four times as long and seven times the CPU.
+    """
+    try:
+        # Hyper-threads of one core list the same siblings.
+        return len({(topology / f"cpu{cpu}/topology/thread_siblings_list").read_text() for cpu in cpus})
+    except OSError:
+        return 0
+
+
+def _usable_cores() -> int:
+    # Linux only, and the only call that sees a container's CPU set.
+    if not hasattr(os, "sched_getaffinity"):
+        return 0
+    return physical_cores(os.sched_getaffinity(0))
 
 
 class InsightFaceEngine:
@@ -104,6 +127,8 @@ class InsightFaceEngine:
         options = onnxruntime.SessionOptions()
         # The arena keeps the largest allocation forever; without it steady memory is much lower.
         options.enable_cpu_mem_arena = False
+        # 0 leaves it to onnxruntime.
+        options.intra_op_num_threads = _usable_cores()
 
         def session(path: Path) -> Any:  # noqa: ANN401 - Any: onnxruntime has no types
             return onnxruntime.InferenceSession(str(path), sess_options=options, providers=providers)

@@ -2,6 +2,7 @@
 
 import io
 import logging
+import math
 import struct
 import zlib
 from dataclasses import dataclass
@@ -59,9 +60,11 @@ def _decode(data: bytes, *, max_pixels: int, max_side: int | None) -> DecodedIma
         if width * height > max_pixels:
             raise ImageTooLargeError("image has too many pixels")
         orientation, taken_at = _read_exif(source)
-        if max_side is not None:
-            # JPEG only: decode at a reduced size, much faster and smaller for large files.
-            source.draft("RGB", (max_side, max_side))
+        if max_side is not None and max_side < max(width, height):
+            # JPEG only: decode at a reduced size, much faster and smaller for large files. Pillow keeps both
+            # sides at least as large as asked, so ask for the shape this picture will end up with.
+            scale = max_side / max(width, height)
+            source.draft("RGB", (math.ceil(width * scale), math.ceil(height * scale)))
         source.load()
         upright = ImageOps.exif_transpose(source)
         image = _to_srgb(upright)

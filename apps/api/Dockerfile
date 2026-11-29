@@ -17,7 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 li
 RUN useradd --create-home --uid 10001 app && install -d -o app -g app /home/app/.insightface /models
 COPY --from=build /app /app
 WORKDIR /app
-ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
+# Two malloc arenas: by default each busy thread keeps its own pile of freed picture memory, which with two
+# selfies at once put the API about 110 MB higher.
+ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 MALLOC_ARENA_MAX=2
 USER app
 # Imports everything the app needs, so a package missing from the image fails the build, not the deploy.
 RUN photo openapi --out /dev/null \
