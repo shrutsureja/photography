@@ -7,17 +7,11 @@ from typing import LiteralString
 from psycopg.rows import class_row
 
 from photo_api.db.database import Database
-from photo_api.db.sql import FOLDER_VISIBLE
+from photo_api.db.sql import FOLDER_VISIBLE, NOT_REJECTED
 from photo_api.features.gallery.models import DownloadCandidate, MatchRow, PhotoRow, ZipFile
 
 # A photo of this event that is processed and in a folder the session may open.
 _REACHABLE: LiteralString = " p.event_id = %(event)s AND p.status = 'ready' AND " + FOLDER_VISIBLE + " "
-
-_NOT_REJECTED: LiteralString = """
-    NOT EXISTS (
-        SELECT 1 FROM match_feedback r JOIN searches rs ON rs.id = r.search_id
-        WHERE rs.session_id = %(session)s AND r.photo_id = p.id AND r.verdict = 'not_me')
-"""
 
 # One of this session's own results that it has not rejected.
 _OWN: LiteralString = (
@@ -26,7 +20,7 @@ _OWN: LiteralString = (
         SELECT 1 FROM search_matches m JOIN searches s ON s.id = m.search_id
         WHERE s.session_id = %(session)s AND m.photo_id = p.id AND m.shown)
      AND """
-    + _NOT_REJECTED
+    + NOT_REJECTED
     + ")"
 )
 
@@ -100,7 +94,7 @@ class GalleryRepository:
                 WHERE m.search_id = %(search)s AND s.session_id = %(session)s AND m.shown AND """
                 + _REACHABLE
                 + " AND "
-                + _NOT_REJECTED
+                + NOT_REJECTED
                 + """
                   AND (%(after_id)s::uuid IS NULL
                        OR (m.distance, m.photo_id) > (%(after_distance)s::real, %(after_id)s::uuid))
@@ -199,7 +193,7 @@ class GalleryRepository:
                 WHERE m.search_id = %(search)s AND s.session_id = %(session)s AND m.shown AND """
                 + _REACHABLE
                 + " AND "
-                + _NOT_REJECTED,
+                + NOT_REJECTED,
                 {"event": event_id, "session": session_id, "search": search_id, "unlocked": unlocked},
             ).fetchall()
         return [row[0] for row in rows]

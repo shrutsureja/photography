@@ -5,7 +5,7 @@ from psycopg.rows import class_row
 
 from photo_api.core.ids import new_id
 from photo_api.db.database import Database
-from photo_api.db.sql import FOLDER_VISIBLE
+from photo_api.db.sql import FOLDER_VISIBLE, NOT_REJECTED
 from photo_api.features.search.models import COMPLETED, Candidate, SearchRecord, Verdict
 
 
@@ -100,10 +100,15 @@ class SearchRepository:
                 },
             )
 
-    def count_shown(self, search_id: uuid.UUID) -> int:
+    def count_shown(self, search_id: uuid.UUID, session_id: uuid.UUID) -> int:
+        """The results the session will actually see: photos it rejected earlier are not counted."""
         with self._db.connection() as conn:
             row = conn.execute(
-                "SELECT count(*) FROM search_matches WHERE search_id = %s AND shown", (search_id,)
+                """
+                SELECT count(*) FROM search_matches m JOIN photos p ON p.id = m.photo_id
+                WHERE m.search_id = %(search)s AND m.shown AND """
+                + NOT_REJECTED,
+                {"search": search_id, "session": session_id},
             ).fetchone()
         assert row is not None
         return row[0]

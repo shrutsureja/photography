@@ -28,6 +28,9 @@ A feature may call another feature's service, never its repository. `models.py` 
 **Tooling:** uv for dependencies and Python 3.12, ruff for lint and format, pyright (strict), pytest.
 
 ## Running it
+Day to day, use the root `Makefile` (`make migrate`, `make api`, `make worker`, `make check`); the commands below
+are what it wraps.
+
 | Command (in `apps/api`) | Does |
 |---|---|
 | `uv run uvicorn photo_api.main:create_app --factory --no-access-log` | API. The flag matters: paths carry the share token |

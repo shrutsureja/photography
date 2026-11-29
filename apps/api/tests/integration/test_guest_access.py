@@ -193,7 +193,9 @@ def test_with_browsing_off_only_own_matches_are_viewable(world: World, wedding: 
 
     assert guest.matches(search_id) == []
     assert guest.download(wedding.open_photo).status_code == 404
-    assert guest.matched_ids(selfie(ASHA)) == set(), "a rejected photo stays hidden in later searches"
+    again = ok(guest.post_selfie(selfie(ASHA)))
+    assert again["match_count"] == 0, "the count agrees with the pages"
+    assert guest.matches(again["search_id"]) == [], "a rejected photo stays hidden in later searches"
 
 
 def test_candidates_beyond_the_threshold_are_not_viewable(world: World) -> None:

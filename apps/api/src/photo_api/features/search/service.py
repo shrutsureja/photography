@@ -116,7 +116,7 @@ class SearchService:
             )
             self._repository.add_matches(search_id, candidates, threshold)
             # Counted in the database so it agrees exactly with what the pages return.
-            matches = self._repository.count_shown(search_id)
+            matches = self._repository.count_shown(search_id, session.id)
             self._repository.set_match_count(search_id, matches)
             self._analytics.record(
                 session.event.id,
