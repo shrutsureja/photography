@@ -30,7 +30,7 @@ export type DownloadAllState =
 
 export interface DownloadAllProps {
   state: DownloadAllState;
-  photoCount: number;
+  photoCount: number | undefined;
   size: DownloadSize;
   onSizeChange: (size: DownloadSize) => void;
   /** Starts a build, also after a failure or an expiry. */
@@ -39,6 +39,10 @@ export interface DownloadAllProps {
   onDownloadPart: (partId: string) => void;
   /** True while the start request is on its way. */
   isStarting?: boolean;
+  /** The part whose link is being fetched. */
+  busyPartId?: string | null;
+  /** From a ready ZIP back to the choice of size. */
+  onReset?: () => void;
 }
 
 const SIZES: readonly { value: DownloadSize; label: string; hint: string }[] = [
@@ -52,6 +56,10 @@ export function formatBytes(bytes: number): string {
   const megabytes = bytes / MEGABYTE;
   if (megabytes >= 1024) return `${(megabytes / 1024).toFixed(1)} GB`;
   return `${Math.max(1, Math.round(megabytes))} MB`;
+}
+
+function idleLabel(photoCount: number | undefined): string {
+  return photoCount === undefined ? 'Download all photos' : `Download all ${photoCount} photos`;
 }
 
 function StartButton({ label, isStarting, onStart }: { label: string; isStarting: boolean; onStart: () => void }) {
@@ -75,6 +83,8 @@ export function DownloadAll({
   onStart,
   onDownloadPart,
   isStarting = false,
+  busyPartId = null,
+  onReset,
 }: DownloadAllProps) {
   if (state.status === 'queued' || state.status === 'building') {
     const isQueued = state.status === 'queued';
@@ -115,10 +125,11 @@ export function DownloadAll({
                 size="lg"
                 variant={index === 0 ? 'default' : 'outline'}
                 className="w-full justify-between"
+                disabled={busyPartId === part.id}
                 onClick={() => onDownloadPart(part.id)}
               >
                 <span className="flex items-center gap-2">
-                  <DownloadIcon aria-hidden="true" />
+                  {busyPartId === part.id ? <Spinner /> : <DownloadIcon aria-hidden="true" />}
                   {state.parts.length === 1 ? 'Download' : `Part ${index + 1}`}
                 </span>
                 <span className="text-body">
@@ -128,6 +139,11 @@ export function DownloadAll({
             </li>
           ))}
         </ul>
+        {onReset ? (
+          <Button variant="ghost" onClick={onReset}>
+            Make another ZIP
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -166,7 +182,7 @@ export function DownloadAll({
         ))}
       </RadioGroup>
       <StartButton
-        label={state.status === 'idle' ? `Download all ${photoCount} photos` : 'Make the ZIP again'}
+        label={state.status === 'idle' ? idleLabel(photoCount) : 'Make the ZIP again'}
         isStarting={isStarting}
         onStart={onStart}
       />

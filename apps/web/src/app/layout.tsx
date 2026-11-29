@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
 import { Providers } from '@/app/providers';
+import { Toaster } from '@/components/ui/sonner';
 
 export const metadata: Metadata = {
   title: 'Event photos',
@@ -20,10 +21,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body className="min-h-dvh">
-        {/* Keeps dialog and toast stacking separate from page content (Base UI). */}
-        <div className="isolate">
-          <Providers>{children}</Providers>
-        </div>
+        <Providers>
+          {/* Keeps dialog stacking separate from page content (Base UI). */}
+          <div className="isolate">{children}</div>
+          {/* Outside it, so that a toast shows above the full-screen photo viewer. */}
+          <Toaster position="top-center" />
+        </Providers>
       </body>
     </html>
   );

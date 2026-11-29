@@ -3,6 +3,7 @@
 import 'yet-another-react-lightbox/styles.css';
 
 import { DownloadIcon, UserXIcon } from 'lucide-react';
+import { useState } from 'react';
 import Lightbox from 'yet-another-react-lightbox';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 
@@ -19,8 +20,10 @@ export interface PhotoViewerProps {
   /** The caller asks the API for a fresh download URL and uses it at once. */
   onDownload: (photo: GalleryPhoto) => void;
   isDownloading?: boolean;
-  /** Shown on the "My photos" tab only. */
+  /** Shown on the "My photos" tab only. Asked for twice, because it cannot be undone. */
   onNotMe?: (photo: GalleryPhoto) => void;
+  /** All photos there are, when more than the ones loaded. */
+  total?: number;
 }
 
 const VIEWER_THEME = {
@@ -41,8 +44,12 @@ export function PhotoViewer({
   onDownload,
   isDownloading = false,
   onNotMe,
+  total,
 }: PhotoViewerProps) {
   const current = index === null ? undefined : photos[index];
+  // The photo the guest said is not them, until they confirm. Swiping away drops the question.
+  const [doubtedId, setDoubtedId] = useState<string | null>(null);
+  const confirming = current !== undefined && doubtedId === current.id;
 
   return (
     <Lightbox
@@ -62,32 +69,68 @@ export function PhotoViewer({
       styles={{ root: VIEWER_THEME, slide: SLIDE_PADDING }}
       render={{
         controls: () =>
-          current ? (
-            <div
-              data-stage
-              className="absolute inset-x-0 bottom-0 flex justify-center gap-3 p-gutter pb-[max(var(--page-gutter),env(safe-area-inset-bottom))]"
-            >
-              {onNotMe ? (
-                <Button variant="stage-outline" size="lg" onClick={() => onNotMe(current)}>
-                  <UserXIcon aria-hidden="true" data-icon="inline-start" />
-                  Not me
-                </Button>
-              ) : null}
-              <Button
-                variant="stage"
-                size="lg"
-                className="max-w-xs flex-1"
-                disabled={isDownloading}
-                onClick={() => onDownload(current)}
+          current && index !== null ? (
+            <>
+              <p
+                data-stage
+                className="absolute top-0 left-0 p-gutter text-stage-foreground tabular-nums"
               >
-                {isDownloading ? (
-                  <Spinner data-icon="inline-start" />
+                {index + 1} of {Math.max(total ?? 0, photos.length)}
+              </p>
+              <div
+                data-stage
+                className="absolute inset-x-0 bottom-0 mx-auto flex max-w-md flex-wrap justify-center gap-3 p-gutter pb-[max(var(--page-gutter),env(safe-area-inset-bottom))]"
+              >
+                {confirming && onNotMe ? (
+                  <>
+                    <p role="status" className="w-full text-center text-stage-foreground">
+                      Remove this from your photos?
+                    </p>
+                    <Button variant="stage-outline" size="lg" onClick={() => setDoubtedId(null)}>
+                      Keep it
+                    </Button>
+                    <Button
+                      variant="stage"
+                      size="lg"
+                      className="flex-1"
+                      onClick={() => {
+                        setDoubtedId(null);
+                        onNotMe(current);
+                      }}
+                    >
+                      Not me, remove
+                    </Button>
+                  </>
                 ) : (
-                  <DownloadIcon aria-hidden="true" data-icon="inline-start" />
+                  <>
+                    {onNotMe ? (
+                      <Button
+                        variant="stage-outline"
+                        size="lg"
+                        onClick={() => setDoubtedId(current.id)}
+                      >
+                        <UserXIcon aria-hidden="true" data-icon="inline-start" />
+                        Not me
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="stage"
+                      size="lg"
+                      className="flex-1"
+                      disabled={isDownloading}
+                      onClick={() => onDownload(current)}
+                    >
+                      {isDownloading ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <DownloadIcon aria-hidden="true" data-icon="inline-start" />
+                      )}
+                      {isDownloading ? 'Preparing' : 'Download'}
+                    </Button>
+                  </>
                 )}
-                {isDownloading ? 'Preparing' : 'Download'}
-              </Button>
-            </div>
+              </div>
+            </>
           ) : null,
       }}
     />

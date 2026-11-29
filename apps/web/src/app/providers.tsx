@@ -3,7 +3,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { Toaster } from '@/components/ui/sonner';
 import { ApiError } from '@/lib/api/client';
 
 const MAX_RETRIES = 2;
@@ -23,10 +22,5 @@ export function Providers({ children }: { children: ReactNode }) {
       }),
   );
 
-  return (
-    <QueryClientProvider client={queryClient}>
-      {children}
-      <Toaster position="top-center" />
-    </QueryClientProvider>
-  );
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

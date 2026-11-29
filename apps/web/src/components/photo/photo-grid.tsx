@@ -3,7 +3,7 @@
 import 'react-photo-album/rows.css';
 
 import { ImagesIcon, TriangleAlertIcon } from 'lucide-react';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { RowsPhotoAlbum } from 'react-photo-album';
 
 import type { GalleryPhoto } from '@/components/photo/types';
@@ -33,6 +33,8 @@ export interface PhotoGridProps {
   emptyAction?: ReactNode;
   hasMore?: boolean;
   isLoadingMore?: boolean;
+  loadFailed?: boolean;
+  /** Also called by itself as the guest nears the end. */
   onLoadMore?: () => void;
 }
 
@@ -77,6 +79,51 @@ function GridSkeleton() {
   );
 }
 
+/** Asks for the next page as the end comes near. The button stays for anyone the observer misses. */
+function MoreButton({
+  isLoading,
+  failed,
+  onLoadMore,
+}: {
+  isLoading: boolean;
+  /** After a failure only a tap tries again, or the observer would ask forever. */
+  failed: boolean;
+  onLoadMore: () => void;
+}) {
+  const [node, setNode] = useState<HTMLButtonElement | null>(null);
+  const load = useRef(onLoadMore);
+  useEffect(() => {
+    load.current = onLoadMore;
+  });
+  useEffect(() => {
+    // Reconnected after each page, so a button that is still in view asks again.
+    if (!node || isLoading || failed || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        load.current();
+      },
+      { rootMargin: '600px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node, isLoading, failed]);
+
+  return (
+    <Button
+      ref={setNode}
+      variant="outline"
+      onClick={onLoadMore}
+      disabled={isLoading}
+      className="self-center"
+    >
+      {isLoading ? <Spinner data-icon="inline-start" /> : null}
+      {isLoading ? 'Loading' : failed ? 'More photos did not load. Try again' : 'Show more photos'}
+    </Button>
+  );
+}
+
 /** Justified rows. Photos keep their aspect ratio and are never cropped. */
 export function PhotoGrid({
   photos,
@@ -88,6 +135,7 @@ export function PhotoGrid({
   emptyAction,
   hasMore = false,
   isLoadingMore = false,
+  loadFailed = false,
   onLoadMore,
 }: PhotoGridProps) {
   const [metrics, measure] = useGridMetrics();
@@ -154,10 +202,7 @@ export function PhotoGrid({
         />
       ) : null}
       {hasMore && onLoadMore ? (
-        <Button variant="outline" onClick={onLoadMore} disabled={isLoadingMore} className="self-center">
-          {isLoadingMore ? <Spinner data-icon="inline-start" /> : null}
-          {isLoadingMore ? 'Loading' : 'Show more photos'}
-        </Button>
+        <MoreButton isLoading={isLoadingMore} failed={loadFailed} onLoadMore={onLoadMore} />
       ) : null}
     </div>
   );

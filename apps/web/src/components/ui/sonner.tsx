@@ -16,7 +16,7 @@ const TOAST_STYLE: CSSProperties & Record<`--${string}`, string> = {
   '--normal-bg': 'var(--popover)',
   '--normal-text': 'var(--popover-foreground)',
   '--normal-border': 'var(--border)',
-  '--border-radius': 'var(--corner-control)',
+  '--border-radius': 'min(var(--corner-control), 1rem)',
   fontFamily: 'var(--font-family-sans)',
 };
 
