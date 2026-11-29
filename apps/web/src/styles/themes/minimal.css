@@ -1,0 +1,69 @@
+/* Minimal: neutral grey, black type, square edges and a grid cover, so photos read true. Always light. */
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+
+[data-theme='minimal'],
+:root:has([data-guest-root][data-theme='minimal']) {
+  color-scheme: light;
+
+  --background: #ececea;
+  --foreground: #111111;
+  --card: #f8f8f7;
+  --card-foreground: #111111;
+  --popover: #f8f8f7;
+  --popover-foreground: #111111;
+  --muted: #dcdcd9;
+  --muted-foreground: #444444;
+
+  --primary: #111111;
+  --primary-hover: #333333;
+  --primary-foreground: #ffffff;
+  --secondary: #dcdcd9;
+  --secondary-hover: #cfcfcb;
+  --secondary-foreground: #111111;
+  --accent: #dcdcd9;
+  --accent-foreground: #111111;
+
+  --destructive: #9c1f19;
+  --destructive-hover: #801914;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #f6dedc;
+  --success: #175a2c;
+  --success-soft: #dcebe0;
+  --warning: #6b4100;
+  --warning-soft: #f5e6c2;
+
+  --border: #bdbdb9;
+  --input: #6a6a67;
+  --ring: #111111;
+  --stage: #111111;
+  --stage-foreground: #ffffff;
+  --stage-muted-foreground: #cfcfcc;
+  --overlay: rgb(17 17 17 / 0.62);
+
+  --hero: #ececea;
+  --hero-foreground: #111111;
+  --cta: #111111;
+  --cta-hover: #333333;
+  --cta-foreground: #ffffff;
+  --art-1: #d2d2ce;
+  --art-2: #a9a9a5;
+  --art-3: #6a6a67;
+  --art-foreground: #111111;
+  --capture-ring: #ffffff;
+
+  --elevation-raised: 0 1px 2px rgb(17 17 17 / 0.14);
+  --elevation-overlay: 0 12px 32px rgb(17 17 17 / 0.24);
+
+  --font-family-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  --font-family-heading: var(--font-family-sans);
+  --cover-title-size: 2.625rem;
+  --cover-title-leading: 2.875rem;
+
+  --corner-sm: 0.125rem;
+  --corner-md: 0.125rem;
+  --corner-tile: 0;
+  --corner-capture: 50%;
+  --corner-control: 0.125rem;
+  --corner-surface: 0.125rem;
+  --tile-gap: 2px;
+}

@@ -1,9 +1,9 @@
 'use client';
 
-import { CameraIcon, CameraOffIcon, ImageIcon, TriangleAlertIcon } from 'lucide-react';
+import { CameraIcon, CameraOffIcon, ClockIcon, ImageIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 
-import { frameToJpeg } from '@/components/photo/frame-to-jpeg';
+import { fileToJpeg, frameToJpeg } from '@/components/photo/selfie-jpeg';
 import { type CameraProblem, isCameraSupported, useCamera } from '@/components/photo/use-camera';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,14 +11,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
 /** Matches the API's rejection codes (docs/architecture/api-contract.md). */
-export type SelfieRejection =
-  | 'no_face'
-  | 'multiple_faces'
-  | 'face_too_small'
-  | 'unreadable'
-  | 'consent_required';
-
-export const SELFIE_REJECTIONS: Record<SelfieRejection, { title: string; advice: string }> = {
+export const SELFIE_REJECTIONS = {
   no_face: {
     title: 'We could not see a face',
     advice: 'Face the light and fit your whole face inside the oval.',
@@ -39,20 +32,33 @@ export const SELFIE_REJECTIONS: Record<SelfieRejection, { title: string; advice:
     title: 'Consent is needed to search',
     advice: 'Go back and agree to face matching first.',
   },
-};
+} as const;
+
+export type SelfieRejection = keyof typeof SELFIE_REJECTIONS;
+
+export function isSelfieRejection(code: string): code is SelfieRejection {
+  return Object.hasOwn(SELFIE_REJECTIONS, code);
+}
 
 /** Limits from docs/features/face-search.md. */
 export const SELFIE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const SELFIE_MAX_BYTES = 10 * 1024 * 1024;
 
+export type SelfieSource = 'camera' | 'file';
+
+export interface SelfieProblem {
+  title: string;
+  advice: string;
+}
+
 type FileProblem = 'type' | 'size';
 
-const FILE_PROBLEMS: Record<FileProblem, { title: string; advice: string }> = {
+const FILE_PROBLEMS: Record<FileProblem, SelfieProblem> = {
   type: SELFIE_REJECTIONS.unreadable,
   size: { title: 'That photo is over 10 MB', advice: 'Pick a smaller photo or take a new selfie.' },
 };
 
-const CAMERA_PROBLEMS: Record<CameraProblem, { title: string; advice: string }> = {
+const CAMERA_PROBLEMS: Record<CameraProblem, SelfieProblem> = {
   denied: {
     title: 'The camera is blocked',
     advice: 'Allow the camera in your browser, or use your phone camera below.',
@@ -66,29 +72,45 @@ const CAMERA_PROBLEMS: Record<CameraProblem, { title: string; advice: string }> 
 interface Selfie {
   blob: Blob;
   previewUrl: string;
+  /** A camera preview is shown as in a mirror. A chosen photo is shown as it is. */
+  mirrored: boolean;
 }
 
 export interface SelfieCaptureProps {
   /** The selfie stays in memory. Send it to the search endpoint and keep no copy. */
   onSubmit: (selfie: Blob) => void;
   isSearching?: boolean;
+  /** Set while the server is busy: seconds until the search is sent again. */
+  retryInSeconds?: number | null;
+  /** Stops a running search. */
+  onCancel?: () => void;
   /** Why the API refused the last selfie. */
   rejection?: SelfieRejection | null;
-  /** Called when the person starts over, so the caller can clear `rejection`. */
+  /** The search failed for a reason that is not the picture; the same selfie can be sent again. */
+  problem?: SelfieProblem | null;
+  /** Called when the person starts over, so the caller can clear `rejection` and `problem`. */
   onRetake?: () => void;
+  /** Called when the person opens the camera or the file picker. */
+  onSource?: (source: SelfieSource) => void;
   className?: string;
 }
 
 export function SelfieCapture({
   onSubmit,
   isSearching = false,
+  retryInSeconds = null,
+  onCancel,
   rejection = null,
+  problem = null,
   onRetake,
+  onSource,
   className,
 }: SelfieCaptureProps) {
   const camera = useCamera();
   const [selfie, setSelfie] = useState<Selfie | null>(null);
   const [fileProblem, setFileProblem] = useState<FileProblem | null>(null);
+  // A file the browser cannot draw is still sent: the search says whether it can read it.
+  const [unshownUrl, setUnshownUrl] = useState<string | null>(null);
   // The stream whose first frame has arrived: capturing before that would give an empty picture.
   const [playingStream, setPlayingStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -116,36 +138,51 @@ export function SelfieCapture({
     [liveStream, fail],
   );
 
-  function accept(blob: Blob): void {
+  function accept(blob: Blob, mirrored: boolean): void {
     camera.stop();
     setFileProblem(null);
     onRetake?.();
-    setSelfie({ blob, previewUrl: URL.createObjectURL(blob) });
+    setSelfie({ blob, previewUrl: URL.createObjectURL(blob), mirrored });
   }
 
-  function handleFile(event: ChangeEvent<HTMLInputElement>): void {
+  async function handleFile(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.target.files?.[0];
+    const fromCamera = event.target === phoneCameraRef.current;
     // Cleared so that picking the same file again still fires a change.
     event.target.value = '';
     if (!file) return;
-    if (!SELFIE_TYPES.some((type) => type === file.type)) return setFileProblem('type');
-    if (file.size > SELFIE_MAX_BYTES) return setFileProblem('size');
-    accept(file);
+    const small = await fileToJpeg(file);
+    // A browser that cannot resize the picture sends it as it is, if the API can read it.
+    if (!small && !SELFIE_TYPES.some((type) => type === file.type)) return setFileProblem('type');
+    const blob = small ?? file;
+    if (blob.size > SELFIE_MAX_BYTES) return setFileProblem('size');
+    accept(blob, fromCamera);
   }
 
   async function capture(): Promise<void> {
     const video = videoRef.current;
     if (!video) return;
     const blob = await frameToJpeg(video);
-    if (blob) accept(blob);
+    if (blob) accept(blob, true);
     else fail('unavailable');
+  }
+
+  function openPhoneCamera(): void {
+    onSource?.('camera');
+    phoneCameraRef.current?.click();
   }
 
   function openCamera(): void {
     setFileProblem(null);
     // Without a live camera API, the click goes straight to the phone's camera app.
-    if (isCameraSupported()) void camera.start();
-    else phoneCameraRef.current?.click();
+    if (!isCameraSupported()) return openPhoneCamera();
+    onSource?.('camera');
+    void camera.start();
+  }
+
+  function openPicker(): void {
+    onSource?.('file');
+    pickerRef.current?.click();
   }
 
   function retake(): void {
@@ -154,24 +191,31 @@ export function SelfieCapture({
   }
 
   const cameraProblem = camera.state.kind === 'failed' ? camera.state.problem : null;
-  const problem = fileProblem
+  const shownProblem = fileProblem
     ? FILE_PROBLEMS[fileProblem]
     : rejection
       ? SELFIE_REJECTIONS[rejection]
-      : cameraProblem
-        ? CAMERA_PROBLEMS[cameraProblem]
-        : null;
+      : (problem ?? (cameraProblem ? CAMERA_PROBLEMS[cameraProblem] : null));
   const isLive = camera.state.kind === 'live';
 
   return (
-    <div className={cn('flex min-h-0 flex-col gap-stack', className)}>
+    <div className={cn('flex flex-1 flex-col gap-stack', className)}>
+      {/* The picture is positioned inside, so the box never changes size when it arrives. */}
       <div
         data-stage
-        className="relative flex aspect-3/4 max-h-[60dvh] w-full items-center justify-center overflow-hidden rounded-surface bg-stage text-stage-foreground"
+        className="relative flex min-h-64 flex-1 items-center justify-center overflow-hidden rounded-surface bg-stage text-stage-foreground"
       >
-        {selfie ? (
+        {selfie && selfie.previewUrl !== unshownUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a local object URL
-          <img src={selfie.previewUrl} alt="Your selfie" className="size-full -scale-x-100 object-contain" />
+          <img
+            src={selfie.previewUrl}
+            alt="Your selfie"
+            onError={() => setUnshownUrl(selfie.previewUrl)}
+            className={cn('absolute inset-0 size-full object-contain', selfie.mirrored && '-scale-x-100')}
+          />
+        ) : null}
+        {selfie && selfie.previewUrl === unshownUrl ? (
+          <p className="p-gutter text-center">This photo cannot be shown here.</p>
         ) : null}
         {!selfie && isLive ? (
           <video
@@ -181,13 +225,14 @@ export function SelfieCapture({
             playsInline
             aria-label="Camera preview"
             onPlaying={() => setPlayingStream(liveStream)}
-            className="size-full -scale-x-100 object-cover"
+            className="absolute inset-0 size-full -scale-x-100 object-cover"
           />
         ) : null}
         {!selfie && camera.state.kind !== 'failed' ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute aspect-3/4 h-3/4 rounded-capture border-4 border-stage-foreground"
+            // Sits above the middle, clear of the tip at the bottom.
+            className="pointer-events-none absolute mb-14 aspect-3/4 h-2/3 max-w-4/5 rounded-capture border-4 border-capture-ring"
           />
         ) : null}
         {camera.state.kind === 'starting' ? <Spinner className="absolute size-10" /> : null}
@@ -195,23 +240,31 @@ export function SelfieCapture({
           <CameraOffIcon aria-hidden="true" className="size-12 text-stage-muted-foreground" />
         ) : null}
         {!selfie && camera.state.kind !== 'failed' ? (
-          <p className="absolute inset-x-4 bottom-3 rounded-control bg-stage px-3 py-1 text-center">
+          <p className="absolute inset-x-4 bottom-3 rounded-box bg-stage px-3 py-1 text-center">
             Face the light. Only you in the frame.
           </p>
         ) : null}
       </div>
 
-      {problem ? (
+      {retryInSeconds !== null ? (
+        <Alert variant="warning">
+          <ClockIcon aria-hidden="true" />
+          <AlertTitle>Many people are searching right now</AlertTitle>
+          <AlertDescription>
+            Keep this open. We will try again in {retryInSeconds} seconds.
+          </AlertDescription>
+        </Alert>
+      ) : shownProblem ? (
         <Alert variant="destructive">
           <TriangleAlertIcon aria-hidden="true" />
-          <AlertTitle>{problem.title}</AlertTitle>
-          <AlertDescription>{problem.advice}</AlertDescription>
+          <AlertTitle>{shownProblem.title}</AlertTitle>
+          <AlertDescription>{shownProblem.advice}</AlertDescription>
         </Alert>
       ) : null}
 
       <p className="text-muted-foreground">Your selfie is used for this search and is not saved.</p>
 
-      <div className="flex flex-col gap-2">
+      <div className="sticky bottom-0 flex flex-col gap-2 bg-background pt-1 pb-[max(var(--page-gutter),env(safe-area-inset-bottom))]">
         {selfie ? (
           <>
             {rejection ? null : (
@@ -220,14 +273,20 @@ export function SelfieCapture({
                 {isSearching ? 'Searching' : 'Find my photos'}
               </Button>
             )}
-            <Button
-              size={rejection ? 'lg' : 'default'}
-              variant={rejection ? 'default' : 'outline'}
-              disabled={isSearching}
-              onClick={retake}
-            >
-              Retake selfie
-            </Button>
+            {isSearching && onCancel ? (
+              <Button variant="outline" onClick={onCancel}>
+                Cancel
+              </Button>
+            ) : (
+              <Button
+                size={rejection ? 'lg' : 'default'}
+                variant={rejection ? 'default' : 'outline'}
+                disabled={isSearching}
+                onClick={retake}
+              >
+                Retake selfie
+              </Button>
+            )}
           </>
         ) : (
           <>
@@ -241,7 +300,7 @@ export function SelfieCapture({
                 Capture
               </Button>
             ) : cameraProblem ? (
-              <Button size="lg" onClick={() => phoneCameraRef.current?.click()}>
+              <Button size="lg" onClick={openPhoneCamera}>
                 <CameraIcon aria-hidden="true" data-icon="inline-start" />
                 Use phone camera
               </Button>
@@ -251,7 +310,7 @@ export function SelfieCapture({
                 {camera.state.kind === 'starting' ? 'Starting camera' : 'Take selfie'}
               </Button>
             )}
-            <Button variant="outline" onClick={() => pickerRef.current?.click()}>
+            <Button variant="outline" onClick={openPicker}>
               <ImageIcon aria-hidden="true" data-icon="inline-start" />
               Choose a photo instead
             </Button>
@@ -262,17 +321,17 @@ export function SelfieCapture({
       <input
         ref={pickerRef}
         type="file"
-        accept={SELFIE_TYPES.join(',')}
-        onChange={handleFile}
+        accept="image/*"
+        onChange={(event) => void handleFile(event)}
         aria-label="Choose a photo"
         hidden
       />
       <input
         ref={phoneCameraRef}
         type="file"
-        accept={SELFIE_TYPES.join(',')}
+        accept="image/*"
         capture="user"
-        onChange={handleFile}
+        onChange={(event) => void handleFile(event)}
         aria-label="Take a photo with the phone camera"
         hidden
       />

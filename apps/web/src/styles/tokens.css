@@ -1,7 +1,7 @@
 /*
- * Design tokens: the only file that holds direction-specific values (colour, font, shape, depth,
- * motion, density). Current direction: "Daylight". Switching direction means editing this file
- * and, for a new font, package.json.
+ * Design tokens (colour, font, shape, depth, motion, density). This file is the base look,
+ * "Daylight": the studio, and the `classic` event theme. The other event themes override these
+ * names in themes/*.css; a name used by a theme must exist here first.
  *
  * Every colour exists in :root (light) and in BOTH dark blocks. tokens.test.ts checks that the two
  * dark blocks match and that every text pair meets WCAG AA.
@@ -52,12 +52,31 @@
   --stage-muted-foreground: #c3d0cd;
   --overlay: rgb(10 20 18 / 0.6);
 
+  /* Guest landing: its own ground, and the one action on it. A theme may colour both. */
+  --hero: #f6f8f7;
+  --hero-foreground: #12201d;
+  --cta: #0b5d56;
+  --cta-hover: #08463f;
+  --cta-foreground: #ffffff;
+
+  /* Cover art: stands in on the landing while an event has no cover photo. */
+  --art-1: #dbeeea;
+  --art-2: #b4dad2;
+  --art-3: #0b5d56;
+  --art-foreground: #0b4a44;
+
+  /* The selfie guide, drawn on the stage. */
+  --capture-ring: #ffffff;
+
   /* Elevation */
   --elevation-raised: 0 1px 3px rgb(18 32 29 / 0.16);
   --elevation-overlay: 0 12px 32px rgb(18 32 29 / 0.24);
 
   /* Type */
   --font-family-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-family-heading: var(--font-family-sans);
+  --cover-title-size: 2.125rem;
+  --cover-title-leading: 2.375rem;
   --type-size-xs: 0.8125rem;
   --type-leading-xs: 1.125rem;
   --type-size-sm: 0.875rem;
@@ -182,6 +201,16 @@
     --stage-foreground: #ffffff;
     --stage-muted-foreground: #c3d0cd;
     --overlay: rgb(0 0 0 / 0.7);
+    --hero: #0f1514;
+    --hero-foreground: #e9f1ef;
+    --cta: #6fc9bb;
+    --cta-hover: #8ad6ca;
+    --cta-foreground: #06211d;
+    --art-1: #1c3b36;
+    --art-2: #24514a;
+    --art-3: #6fc9bb;
+    --art-foreground: #bfe8e0;
+    --capture-ring: #ffffff;
     --elevation-raised: 0 1px 3px rgb(0 0 0 / 0.5);
     --elevation-overlay: 0 12px 32px rgb(0 0 0 / 0.6);
   }
@@ -220,6 +249,16 @@
   --stage-foreground: #ffffff;
   --stage-muted-foreground: #c3d0cd;
   --overlay: rgb(0 0 0 / 0.7);
+  --hero: #0f1514;
+  --hero-foreground: #e9f1ef;
+  --cta: #6fc9bb;
+  --cta-hover: #8ad6ca;
+  --cta-foreground: #06211d;
+  --art-1: #1c3b36;
+  --art-2: #24514a;
+  --art-3: #6fc9bb;
+  --art-foreground: #bfe8e0;
+  --capture-ring: #ffffff;
   --elevation-raised: 0 1px 3px rgb(0 0 0 / 0.5);
   --elevation-overlay: 0 12px 32px rgb(0 0 0 / 0.6);
 }

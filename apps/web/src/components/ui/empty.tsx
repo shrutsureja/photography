@@ -56,8 +56,19 @@ function EmptyMedia({
   );
 }
 
-function EmptyTitle({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="empty-title" className={cn('text-lg font-bold', className)} {...props} />;
+/** Pass `as="h1"` when the empty state is the whole screen. */
+function EmptyTitle({
+  className,
+  as: Tag = 'div',
+  ...props
+}: ComponentProps<'div'> & { as?: 'div' | 'h1' | 'h2' }) {
+  return (
+    <Tag
+      data-slot="empty-title"
+      className={cn('font-heading text-lg font-bold', className)}
+      {...props}
+    />
+  );
 }
 
 function EmptyDescription({ className, ...props }: ComponentProps<'div'>) {

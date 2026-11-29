@@ -110,6 +110,9 @@ function Selfie() {
           onSubmit={noop}
         />
       </Block>
+      <Block title="Selfie capture: server busy">
+        <SelfieCapture className="max-w-sm" isSearching retryInSeconds={5} onSubmit={noop} />
+      </Block>
     </>
   );
 }
@@ -144,6 +147,7 @@ function Downloads() {
               onSizeChange={setSize}
               onStart={() => toast('ZIP requested (mock)')}
               onDownloadPart={() => toast.success('Download requested (mock)')}
+              onReset={() => toast('Back to the choice of size (mock)')}
             />
           </div>
         </Block>
