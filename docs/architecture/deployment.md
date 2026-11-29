@@ -25,6 +25,7 @@ Only the owner can do these: they need accounts, money or secrets. In order.
 **3. Bucket**
 - [ ] A private bucket (R2 recommended, see [storage](storage.md)). No public access.
 - [ ] An access key limited to that bucket with object read and write.
+- [ ] A lifecycle rule that aborts unfinished multipart uploads after one day.
 - [ ] This CORS policy on the bucket, with the real host name:
 
 ```json

@@ -123,9 +123,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      # The face model loads before the API answers.
-      start_period: 60s
-      start_interval: 5s
+      start_period: 20s
     # Measured model memory: docs/decisions.md.
     mem_limit: 900m
     networks: [edge, data]
