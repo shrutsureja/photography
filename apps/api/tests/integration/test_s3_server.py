@@ -14,7 +14,10 @@ from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy
 
 from photo_api.adapters.storage.s3_compatible import S3CompatibleStorage
+from photo_api.container import build_container
 from photo_api.core.ports import ObjectNotFoundError, StorageError
+from photo_api.doctor import run_checks
+from support import make_settings
 
 pytestmark = pytest.mark.s3
 
@@ -108,3 +111,21 @@ def test_wrong_credentials_are_a_storage_error(endpoint: str) -> None:
 
     with pytest.raises(StorageError):
         broken.list_keys("", limit=1)
+
+
+def test_doctor_passes_its_bucket_checks(endpoint: str, database_url: str) -> None:
+    settings = make_settings(
+        database_url=database_url,
+        storage_endpoint_url=endpoint,
+        storage_bucket=BUCKET,
+        storage_access_key_id="test-access",
+        storage_secret_access_key="test-secret-key",
+        storage_force_path_style=True,
+    )
+    container = build_container(settings)
+    try:
+        results = run_checks(container)
+    finally:
+        container.close()
+
+    assert [(r.name, r.detail) for r in results if not r.ok] == []

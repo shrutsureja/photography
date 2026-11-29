@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from photo_api.container import Container, build_container
 from photo_api.core.errors import DomainError, InvalidInputError
 from photo_api.db import migrate
+from photo_api.doctor import run_checks
 from photo_api.logs import configure_logging
 from photo_api.settings import Settings, load_settings
 
@@ -85,6 +86,13 @@ def _event_purge(args: argparse.Namespace, container: Container) -> int:
     return 0
 
 
+def _doctor(_: argparse.Namespace, container: Container) -> int:
+    results = run_checks(container)
+    for result in results:
+        print(f"{'ok  ' if result.ok else 'FAIL'}  {result.name}: {result.detail}")
+    return 0 if all(result.ok for result in results) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="photo", description="Operate the event photo service.")
     commands = parser.add_subparsers(required=True)
@@ -105,6 +113,9 @@ def build_parser() -> argparse.ArgumentParser:
     purge.add_argument("slug")
     purge.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     purge.set_defaults(run=_with_container(_event_purge))
+
+    doctor = commands.add_parser("doctor", help="check database, bucket, presigned URLs and face model")
+    doctor.set_defaults(run=_with_container(_doctor))
 
     return parser
 

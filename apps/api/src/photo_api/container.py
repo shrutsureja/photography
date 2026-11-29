@@ -2,9 +2,11 @@
 
 from dataclasses import dataclass
 
+from photo_api.adapters.face.fake import FakeFaceEngine
+from photo_api.adapters.face.insightface import InsightFaceEngine
 from photo_api.adapters.storage.s3_compatible import S3CompatibleStorage
 from photo_api.core.clock import Clock, SystemClock
-from photo_api.core.ports import Storage
+from photo_api.core.ports import FaceEngine, Storage
 from photo_api.core.rate_limit import RateLimiter
 from photo_api.core.readiness import Readiness
 from photo_api.core.security import SecretHasher
@@ -14,7 +16,7 @@ from photo_api.features.auth.repository import AuthRepository
 from photo_api.features.auth.service import AuthService
 from photo_api.features.events.admin import EventAdminService
 from photo_api.features.events.admin_repository import EventAdminRepository
-from photo_api.settings import Settings
+from photo_api.settings import FaceEngineName, Settings
 
 
 @dataclass(frozen=True)
@@ -23,6 +25,7 @@ class Container:
     clock: Clock
     db: Database
     storage: Storage
+    face_engine: FaceEngine
     readiness: Readiness
     auth: AuthService
     event_admin: EventAdminService
@@ -44,8 +47,24 @@ def build_storage(settings: Settings) -> Storage:
     )
 
 
+def build_face_engine(settings: Settings) -> FaceEngine:
+    """The model itself loads on first use, never here."""
+    if settings.face_engine is FaceEngineName.FAKE:
+        return FakeFaceEngine()
+    return InsightFaceEngine(
+        model_name=settings.face_model,
+        provider=settings.face_provider,
+        max_image_side=settings.max_image_side,
+        det_size=settings.det_size,
+    )
+
+
 def build_container(
-    settings: Settings, *, clock: Clock | None = None, storage: Storage | None = None
+    settings: Settings,
+    *,
+    clock: Clock | None = None,
+    storage: Storage | None = None,
+    face_engine: FaceEngine | None = None,
 ) -> Container:
     """Builds everything without connecting to anything."""
     clock = clock or SystemClock()
@@ -58,6 +77,7 @@ def build_container(
         clock=clock,
         db=db,
         storage=storage,
+        face_engine=face_engine or build_face_engine(settings),
         readiness=Readiness(db.ping, storage),
         auth=AuthService(AuthRepository(db), hasher, limiter, clock),
         event_admin=EventAdminService(EventAdminRepository(db), db, clock),

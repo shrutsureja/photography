@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
+from PIL import Image
+
 
 class Transactor(Protocol):
     def transaction(self) -> AbstractContextManager[None]:
@@ -60,3 +62,30 @@ class Storage(Protocol):
         ...
 
     def list_keys(self, prefix: str, *, limit: int) -> list[str]: ...
+
+
+EMBEDDING_SIZE = 512
+
+
+@dataclass(frozen=True)
+class Face:
+    # x1, y1, x2, y2 in pixels of the image that was given to the engine.
+    bbox: tuple[float, float, float, float]
+    score: float
+    # L2-normalised, EMBEDDING_SIZE long. Biometric data: never log or return it.
+    embedding: tuple[float, ...]
+
+
+class FaceEngine(Protocol):
+    @property
+    def model_name(self) -> str:
+        """Stored with each face; a search only compares faces of the same model."""
+        ...
+
+    def load(self) -> None:
+        """Loads the model now instead of on first use. Safe to call again."""
+        ...
+
+    def detect_and_embed(self, image: Image.Image) -> list[Face]:
+        """Faces in an upright RGB image. Raises on engine failure; no faces is an empty list."""
+        ...

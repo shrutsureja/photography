@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from photo_api.adapters.storage.memory import MemoryStorage
 from photo_api.container import build_container
 from photo_api.main import create_app
 from support import CSRF_HEADERS as HEADERS
@@ -21,7 +22,7 @@ class Secretive(BaseModel):
 
 @pytest.fixture
 def app() -> FastAPI:
-    app = create_app(build_container(make_settings()))
+    app = create_app(build_container(make_settings(), storage=MemoryStorage()))
 
     @app.post("/api/v1/echo/{slug}")
     def echo(slug: str, body: Secretive) -> None:
