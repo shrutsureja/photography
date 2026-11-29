@@ -1,4 +1,6 @@
 import io
+import json
+import re
 import sys
 import threading
 from pathlib import Path
@@ -12,6 +14,8 @@ from photo_api.container import Container, build_container
 from photo_api.core.ports import StorageError
 from photo_api.settings import Settings
 from photo_api.worker.loop import Worker
+
+CONTRACT = Path(__file__).resolve().parents[4] / "docs" / "architecture" / "api-contract.md"
 
 
 @pytest.fixture(autouse=True)
@@ -151,3 +155,38 @@ def test_worker_loads_the_model_then_runs(
     assert cli.main(["worker"]) == 0
 
     assert "worker ready, face model fake-patches" in capsys.readouterr().out
+
+
+def test_openapi_needs_no_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("DATABASE_URL")
+    monkeypatch.delenv("STORAGE_BUCKET")
+    out = tmp_path / "openapi.json"
+
+    assert cli.main(["openapi", "--out", str(out)]) == 0
+    capsys.readouterr()
+    assert cli.main(["openapi"]) == 0
+
+    schema = json.loads(capsys.readouterr().out)
+    assert schema == json.loads(out.read_text())
+    upload = schema["paths"]["/api/v1/public/events/{slug}/searches"]["post"]["requestBody"]
+    assert "multipart/form-data" in upload["content"]
+
+
+def test_the_generated_routes_are_exactly_the_contract(capsys: pytest.CaptureFixture[str]) -> None:
+    documented: set[tuple[str, str]] = {("GET", "/health"), ("GET", "/ready")}
+    for line in CONTRACT.read_text().splitlines():
+        row = re.match(r"^\| ([A-Z]+) `(/[^`]+)` \|", line)
+        if row:
+            documented.add((row.group(1), re.sub(r"\{[^}]+\}", "{}", row.group(2))))
+
+    assert cli.main(["openapi"]) == 0
+    schema = json.loads(capsys.readouterr().out)
+    generated = {
+        (method.upper(), re.sub(r"\{[^}]+\}", "{}", path.removeprefix("/api/v1")))
+        for path, operations in schema["paths"].items()
+        for method in operations
+    }
+
+    assert generated == documented

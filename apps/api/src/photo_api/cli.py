@@ -16,6 +16,7 @@ from photo_api.core.errors import DomainError, InvalidInputError
 from photo_api.db import migrate
 from photo_api.doctor import run_checks
 from photo_api.logs import configure_logging
+from photo_api.openapi import openapi_json
 from photo_api.settings import Settings, load_settings
 
 Command = Callable[[argparse.Namespace], int]
@@ -142,6 +143,17 @@ def _worker(_: argparse.Namespace, container: Container) -> int:
     return 0
 
 
+def _openapi(args: argparse.Namespace) -> int:
+    schema = openapi_json()
+    out: Path | None = args.out
+    if out is None:
+        sys.stdout.write(schema)
+    else:
+        out.write_text(schema, encoding="utf-8")
+        print(f"wrote {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="photo", description="Operate the event photo service.")
     commands = parser.add_subparsers(required=True)
@@ -180,6 +192,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = commands.add_parser("doctor", help="check database, bucket, presigned URLs and face model")
     doctor.set_defaults(run=_with_container(_doctor))
+
+    schema = commands.add_parser("openapi", help="write the OpenAPI schema as JSON")
+    schema.add_argument("--out", type=Path, help="file to write; standard output when left out")
+    schema.set_defaults(run=_openapi)
 
     return parser
 
