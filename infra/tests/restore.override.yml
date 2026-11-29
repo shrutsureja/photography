@@ -1,0 +1,11 @@
+# Lets the production backup service reach the local test bucket. Used by backup_restore_test.sh only.
+services:
+  backup:
+    environment:
+      BACKUP_PREFIX: ${BACKUP_PREFIX:?}
+    networks: [edge, data, local]
+
+networks:
+  local:
+    external: true
+    name: ${LOCAL_NETWORK:?}

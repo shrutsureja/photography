@@ -1,0 +1,57 @@
+# Logs never carry query strings (presigned URLs), event slugs (share tokens), headers (cookies)
+# or client addresses. The same filter covers access logs and error logs.
+(redacted) {
+	format filter {
+		wrap json
+		fields {
+			request>uri regexp "(/e/|/public/events/)[^/?]+|\?.*" "${1}"
+			request>headers delete
+			resp_headers delete
+			request>remote_ip delete
+			request>client_ip delete
+			request>remote_port delete
+		}
+	}
+}
+
+{
+	email {$ACME_EMAIL}
+	log default {
+		import redacted
+	}
+}
+
+(routes) {
+	encode zstd gzip
+
+	@api path /api /api/*
+	handle @api {
+		# Selfies are the largest body the API accepts; photos go straight to the bucket.
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+{$DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	log {
+		import redacted
+	}
+	import routes
+}
+
+# For the deploy health check, from inside the container. This port is not published.
+http://:8081 {
+	import routes
+}
