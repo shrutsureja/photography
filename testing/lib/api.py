@@ -43,6 +43,10 @@ class Api:
             headers={"X-Requested-With": "photo", "Origin": self.origin},
         )
 
+    @property
+    def cookies(self) -> httpx.Cookies:
+        return self._http.cookies
+
     def send(self, method: str, path: str, **kwargs: Json) -> httpx.Response:
         return self._http.request(method, path, **kwargs)
 

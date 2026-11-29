@@ -19,4 +19,8 @@ make seed      # sample event, photos and guests
   `make check-infra`, and with the stack up `make check-stack` (storage, backup and restore): CI does not.
 - Real matching: photos in `testing/photos/` (never committed), `make reset`, start the API and photo worker with
   `FACE_ENGINE=insightface`, then `make ingest EVENT=<slug> FOLDER=<name> DIR=testing/photos`.
+- Rehearsal: `make rehearse-up` runs the production API, workers and database with their memory limits on four
+  CPUs (Linux; ports 8020, 5453, 9120, beside the dev stack), then `make rehearse SCRIPT=load` (200 guests) or
+  `selfie_burst` (needs `FACE_ENGINE=insightface make rehearse-up` and the model already in `~/.insightface`).
+  `make rehearse-down` removes it all. Latest numbers: [decisions](../decisions.md#rehearsal).
 - Local credentials are dummies in `testing/local.env`.

@@ -25,7 +25,8 @@ define need_web
 endef
 
 .PHONY: help setup setup-api setup-web up down logs reset migrate seed smoke api worker zip-worker web \
-	doctor ingest api-types check check-api check-web docs-check check-infra check-stack
+	doctor ingest api-types check check-api check-web docs-check check-infra check-stack \
+	rehearse-up rehearse rehearse-down
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -135,6 +136,18 @@ docs-check: ## Doc links work and every doc is indexed
 
 check-infra: ## Compose, Caddyfile, shell scripts, deploy script and seed images (needs Docker)
 	./infra/tests/check.sh
+
+REHEARSAL := ./testing/rehearsal.sh
+
+rehearse-up: ## Production containers and limits on this machine (FACE_ENGINE=insightface for the model)
+	$(REHEARSAL) up
+
+rehearse: ## Run one against them: make rehearse SCRIPT=smoke|load|selfie_burst
+	@test -f "testing/$(SCRIPT).py" || { echo "usage: make rehearse SCRIPT=smoke|load|selfie_burst"; exit 1; }
+	$(REHEARSAL) run uv run --script testing/$(SCRIPT).py
+
+rehearse-down: ## Remove the rehearsal containers and their data
+	$(REHEARSAL) down
 
 check-stack: ## Storage behaviour and backup and restore, against the running stack
 	$(LOCAL) uv run --script testing/check_storage.py

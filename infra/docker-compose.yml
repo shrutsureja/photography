@@ -125,7 +125,7 @@ services:
       retries: 6
       start_period: 20s
     # Measured model memory: docs/decisions.md.
-    mem_limit: 900m
+    mem_limit: 1200m
     networks: [edge, data]
 
   worker:

@@ -60,8 +60,9 @@ process user on first load; run `photo doctor` once on a new server so no guest 
   large uploads to disk. Face work runs on its own thread limit (`FACE_CONCURRENCY`, default 2), so a queue of
   selfies does not stall other requests; with 20 already waiting the next gets `503 busy` and `Retry-After`.
 - **Face model**: the API loads it in the background at start, the worker before its first job. Only the
-  detector and recogniser files load, with onnxruntime's CPU memory arena off. `FACE_MODEL=buffalo_m` uses the
-  same recogniser as `buffalo_l`, so switching needs no re-index.
+  detector and recogniser files load, with onnxruntime's CPU memory arena off and one thread per physical core
+  the process may use. `FACE_MODEL=buffalo_m` uses the same recogniser as `buffalo_l`, so switching needs no
+  re-index.
 - **Body limits**: 1 MB, and just over 10 MB for the selfie route.
 
 ## Tests
@@ -71,8 +72,7 @@ process user on first load; run `photo doctor` once on a new server so no guest 
 `uv run pytest -m model` runs the real InsightFace model and downloads it on first use.
 
 **Where code can run.** The API without its face adapter is plain Python. Face inference needs native
-ONNX code and about 650 MB of memory steady, 720 MB while loading and 650-700 MB with two selfies at once
-([measurements](../decisions.md)), so it stays on a server or container; it sits behind a port so it can become
-a remote call later.
+ONNX code and 550-850 MB of memory ([measurements](../decisions.md#rehearsal)), so it stays on a server or
+container; it sits behind a port so it can become a remote call later.
 
 Rate limits live in Postgres, so limits survive restarts and need no extra service.

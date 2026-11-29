@@ -11,6 +11,8 @@ x-app: &app
 x-app-env: &app-env
   PUBLIC_BASE_URL: http://localhost:3000
   COOKIE_SECURE: "false"
+  # Not passed in production; set it here to compare detector sizes.
+  DET_SIZE: ${DET_SIZE:-640}
 
 # The model pack already on this machine, read-only, so a rehearsal never downloads anything.
 x-model: &model
