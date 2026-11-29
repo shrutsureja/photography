@@ -25,6 +25,6 @@ Loaded in every session. Every line costs context, so keep it short.
 - Constants and enums over repeated string literals.
 
 ## Verify
-- Behaviour changed means a test changed. A bug fix starts with a failing test.
+- Test what would ruin the event: private-photo access, search completeness, upload and job retries. Skip the rest.
 - Run `make check` before opening a PR and paste the real result. Never claim a check you did not run.
-- Update the mapped doc in the same PR (`make docs-check` tells you which).
+- If a change makes a doc wrong, fix that line. Do not write new docs otherwise.

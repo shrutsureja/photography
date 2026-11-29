@@ -33,7 +33,7 @@ hand-checked guests.
 ## Engine
 `FaceEngine` port: `detect_and_embed(image) -> [Face(bbox, score, embedding)]`. Each face row stores the model
 name, and a search only compares rows of the same model. Changing model means `photo reindex`.
-See [decision 0004](../decisions/0004-face-model.md) for the licence problem.
+See [decisions](../decisions.md).
 
 `FACE_ENGINE=insightface` loads on first use; `FACE_PROVIDER` picks the onnxruntime provider.
 `FACE_ENGINE=fake` is for tests and seed data: a strongly coloured patch covering at least 2% of the picture is a

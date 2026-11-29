@@ -23,7 +23,7 @@ Ids are UUIDs. Times are `timestamptz`. Deleting an event removes everything und
 - A photo's folder and a face's photo belong to the same event (composite foreign keys).
 - A folder with photos cannot be deleted; deleting an event cascades to everything.
 - A session is either a photographer's or a guest's, never both.
-- **No vector index** on `faces` ([decision 0002](../decisions/0002-exact-vector-search.md)).
+- **No vector index** on `faces` ([decisions](../decisions.md)).
 
 Consent and unlock live on the **session**. The guest row only remembers the latest consent, because anyone can
 type another person's phone number.

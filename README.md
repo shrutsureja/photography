@@ -7,5 +7,4 @@ architecture, features and decisions. The API, worker and CLI live in [apps/api]
 goes through the root `Makefile` ([local testing](docs/workflow/local-testing.md)).
 
 Faces are biometric data. Read [face search](docs/features/face-search.md) before touching selfies or
-embeddings, and note that the face model's licence is still
-[open](docs/decisions/0004-face-model.md).
+embeddings. The face model is licensed for non-commercial use only: see [decisions](docs/decisions.md).

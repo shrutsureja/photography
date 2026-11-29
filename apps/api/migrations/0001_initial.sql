@@ -68,7 +68,7 @@ CREATE TABLE photos (
 CREATE INDEX photos_folder_idx ON photos (folder_id, event_id);
 CREATE INDEX photos_gallery_idx ON photos (event_id, (coalesce(taken_at, created_at)), id);
 
--- No HNSW or IVFFlat index: search is an exact scan (docs/decisions/0002-exact-vector-search.md).
+-- No HNSW or IVFFlat index: search is an exact scan (docs/decisions.md).
 CREATE TABLE faces (
     id        uuid PRIMARY KEY,
     event_id  uuid NOT NULL,

@@ -18,12 +18,8 @@
 | [features/face-search.md](features/face-search.md) | Selfie search and biometric rules |
 | [features/gallery-download.md](features/gallery-download.md) | Browsing and downloading |
 | [features/analytics.md](features/analytics.md) | Events and statistics |
-| [workflow/git.md](workflow/git.md) | Branches and PRs |
 | [workflow/sessions.md](workflow/sessions.md) | Who owns which paths, environment names |
 | [workflow/local-testing.md](workflow/local-testing.md) | Running everything locally |
-| [decisions/0001-stack.md](decisions/0001-stack.md) | Why Python, Next.js and Postgres |
-| [decisions/0002-exact-vector-search.md](decisions/0002-exact-vector-search.md) | Why there is no vector index |
-| [decisions/0003-no-otp.md](decisions/0003-no-otp.md) | Why guests do not verify their phone |
-| [decisions/0004-face-model.md](decisions/0004-face-model.md) | Face model licence. **Open** |
+| [decisions.md](decisions.md) | Stack, search, OTP, face model, downloads |
 
-Every doc is listed here and mapped in `.claude/doc-routes.json`. `python3 .claude/scripts/check_docs.py` verifies both.
+`make docs-check` checks links and this index. It never demands new docs.
