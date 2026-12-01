@@ -24,6 +24,7 @@ The agreement between `apps/api` and `apps/web`. Change this file first. OpenAPI
 | GET `/events/{id}` | | Event |
 | PATCH `/events/{id}` | any of name, event_date, status, browse_public, max_distance (0.2 to 0.8), theme | Event |
 | POST `/events/{id}/unlock-code` | | `{code}` shown once; ends existing unlocks |
+| PUT `/events/{id}/cover` | photo_id, or null to clear | Event |
 | GET `/events/{id}/folders` | | Page of Folder, in creation order |
 | POST `/events/{id}/folders` | name, visibility (default `private`) | 201 Folder |
 | PATCH `/folders/{id}` | any of name, visibility | Folder |
@@ -31,11 +32,29 @@ The agreement between `apps/api` and `apps/web`. Change this file first. OpenAPI
 | POST `/folders/{id}/uploads` | files: `[{filename, bytes, sha256, content_type}]`, 1 to 100 | `[{photo_id, action, put_url, headers}]` in request order |
 | POST `/uploads/complete` | photo_ids, 1 to 100 | `[{photo_id, status}]` in request order |
 | GET `/events/{id}/photos` | `?folder_id=&status=` | Page of StudioPhoto, in upload order |
+| POST `/events/{id}/photos/move` | photo_ids (1 to 100), folder_id, confirm_public (default false) | `{moved}` |
 | DELETE `/photos/{id}` | | 204 |
 | POST `/photos/{id}/retry` | | StudioPhoto; `409 not_failed` or `409 reupload_required` |
 | GET `/events/{id}/progress` | | Progress |
 | GET `/events/{id}/stats` | | Stats |
 | GET `/ops/status` | | OpsStatus: the whole server, for any signed-in photographer |
+
+### Moving photos
+`POST /events/{id}/photos/move` puts the listed photos into `folder_id`, all or nothing. Duplicates in `photo_ids` count
+once. A photo that is not in this event, or a folder that is not in this event, makes the whole request `404`; nothing
+says which one was wrong. Photos already in the folder stay and are not counted in `moved`.
+
+Making photos public needs a deliberate yes: when any photo that would change folder now sits in a private folder
+and the target is public, the request is `409 confirmation_required` with `details.becoming_public` (the number of
+photos) unless `confirm_public` is `true`. Moving into a private folder, or between two public ones, never asks.
+A move takes effect on the next request everywhere: gallery, search results, downloads, ZIP builds and the cover.
+
+### Cover photo
+`PUT /events/{id}/cover` sets `photo_id` as the event's cover, or clears it with `null`. The photo must belong to this
+event (else `404`) and be `ready` (else `409 photo_not_ready`). The studio Event reports the choice as
+`cover_photo_id`, even while guests cannot see it. Guests get `cover_url` only while the photo is `ready` and in a
+public folder, checked on every read of the public event: a cover whose folder turns private, or that is moved to a
+private folder, shows nothing (`null`), and deleting the photo clears the choice.
 
 ### Uploads
 `action` is `upload` (new), `resume` (registered, original not accepted yet) or `duplicate` (same sha256
@@ -103,7 +122,7 @@ Anything else, including extra properties, is `422`.
 ## Shapes
 - **User** `{id, email}`
 - **Event** `{id, name, event_date, slug, share_url, status, browse_public, max_distance, theme, has_unlock_code,
-  photo_count, created_at}`; `status` is `draft` or `published`; `theme` is one of the preset ids in the API's
+  cover_photo_id, photo_count, created_at}`; `cover_photo_id` is a photo id or null; `status` is `draft` or `published`; `theme` is one of the preset ids in the API's
   `EVENT_THEMES` (default `classic`)
 - **Folder** `{id, event_id, name, visibility, photo_count}`
 - **Photo** `{id, width, height, thumb_url, preview_url, taken_at}`; `taken_at` may be null. The thumbnail is WebP
@@ -114,7 +133,7 @@ Anything else, including extra properties, is `422`.
 - `photo_count` counts photos the server has accepted (not `pending_upload`)
 - **Progress** `{counts: {pending_upload, uploaded, processing, ready, failed}, pending_jobs, oldest_pending_seconds}`
 - **PublicEvent** `{name, event_date, cover_url, photo_count, browse_public, consent_version, theme}`. `photo_count`
-  counts ready photos in public folders. `cover_url` is null until cover selection exists
+  counts ready photos in public folders. `cover_url` is the signed preview URL (JPEG, 2048 px) of the event's cover photo while it is ready and in a public folder, otherwise null
 - **GuestSession** `{guest_name, consented, unlocked, event_slug, last_search_id}`; `guest_name` is what this
   session typed and `last_search_id` is this session's own
 - **Rejection codes** `no_face`, `multiple_faces`, `face_too_small`, `unreadable`, `consent_required`
