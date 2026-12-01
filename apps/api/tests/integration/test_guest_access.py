@@ -313,6 +313,8 @@ def test_page_totals_follow_what_the_session_may_see(world: World, wedding: Wedd
     ok(guest.unlock(code))
 
     assert _totals(guest, "/photos", 1) == ({3}, 3)
-    assert _totals(guest, f"/searches/{search_id}/photos", 1) == ({2}, 2)
+    # A search made before unlocking does not gain private photos; a new one does.
+    assert _totals(guest, f"/searches/{search_id}/photos", 1) == ({1}, 1)
+    assert _totals(guest, f"/searches/{guest.search(selfie(ASHA))}/photos", 1) == ({2}, 2)
     in_private = ok(guest.client.get(f"{guest.base}/photos", params={"folder_id": wedding.private["id"]}))
     assert in_private["total"] == 1
