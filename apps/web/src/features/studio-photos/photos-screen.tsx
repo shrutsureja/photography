@@ -3,7 +3,7 @@
 import { ImagesIcon, UploadIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ConfirmDialog } from '@/components/studio/confirm-dialog';
@@ -20,8 +20,10 @@ import type { PhotoFilter } from '@/features/studio-api/keys';
 import type { PhotoStatus, StudioPhoto } from '@/features/studio-api/types';
 import { useCurrentEvent } from '@/features/studio-events/current-event';
 import { useFolders } from '@/features/studio-events/queries';
+import { useOpenPhoto } from '@/features/gallery/use-open-photo';
 import { PhotoCard } from '@/features/studio-photos/photo-card';
 import { ProgressCard } from '@/features/studio-photos/progress-card';
+import { StudioViewer } from '@/features/studio-photos/studio-viewer';
 import { useDeletePhoto, usePhotos, useRetryPhoto } from '@/features/studio-photos/queries';
 
 function isPhotoStatus(value: string | null): value is PhotoStatus {
@@ -44,6 +46,9 @@ export function PhotosScreen() {
   const remove = useDeletePhoto(event.id);
   const [deleting, setDeleting] = useState<StudioPhoto | null>(null);
   const items = photos.data?.pages.flatMap((page) => page.items) ?? [];
+  const viewer = useOpenPhoto();
+  const { fetchNextPage } = photos;
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
   const filtered = filter.folderId !== null || filter.status !== null;
 
   // The filter lives in the URL, so reload and back keep it.
@@ -128,6 +133,7 @@ export function PhotosScreen() {
               onRetry={() =>
                 retry.mutate(photo.id, { onError: (error) => toast.error(errorText(error)) })
               }
+              onOpen={() => viewer.open(photo.id)}
               onDelete={() => setDeleting(photo)}
             />
           ))}
@@ -144,6 +150,12 @@ export function PhotosScreen() {
           Show more photos
         </Button>
       ) : null}
+      <StudioViewer
+        items={items}
+        viewer={viewer}
+        hasMore={photos.hasNextPage && !photos.isFetchingNextPage}
+        loadMore={loadMore}
+      />
       <ConfirmDialog
         open={deleting !== null}
         title="Delete this photo?"
