@@ -19,3 +19,7 @@ PageDep = Annotated[PageRequest, Depends(_page_request)]
 class PageOf[T](BaseModel):
     items: list[T]
     next_cursor: str | None
+
+
+class CountedPageOf[T](PageOf[T]):
+    total: int

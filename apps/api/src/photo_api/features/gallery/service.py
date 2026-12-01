@@ -6,7 +6,7 @@ from datetime import timedelta
 from photo_api.core.clock import Clock
 from photo_api.core.errors import NotFoundError
 from photo_api.core.object_keys import Variant, object_key
-from photo_api.core.pagination import Page, PageRequest, number_cursor, paginate, time_cursor
+from photo_api.core.pagination import CountedPage, PageRequest, number_cursor, paginate, time_cursor
 from photo_api.core.photo_urls import PhotoUrls
 from photo_api.core.ports import Storage
 from photo_api.features.analytics.models import EventName
@@ -35,7 +35,7 @@ class GalleryService:
 
     def browse(
         self, session: GuestSession, folder_id: uuid.UUID | None, page: PageRequest
-    ) -> Page[PhotoView]:
+    ) -> CountedPage[PhotoView]:
         if not session.can_browse:
             raise NotFoundError
         event_id = session.event.id
@@ -57,9 +57,12 @@ class GalleryService:
             views.append(
                 PhotoView(row.id, row.width, row.height, urls.thumb_url, urls.preview_url, row.taken_at)
             )
-        return Page(views, found.next_cursor)
+        total = self._repository.count_browse(event_id, unlocked=session.unlocked, folder_id=folder_id)
+        return CountedPage(views, found.next_cursor, total)
 
-    def matches(self, session: GuestSession, search_id: uuid.UUID, page: PageRequest) -> Page[MatchView]:
+    def matches(
+        self, session: GuestSession, search_id: uuid.UUID, page: PageRequest
+    ) -> CountedPage[MatchView]:
         """The caller has checked that the search belongs to this session."""
         event_id = session.event.id
         rows = self._repository.matches(
@@ -85,7 +88,8 @@ class GalleryService:
                     row.distance,
                 )
             )
-        return Page(views, found.next_cursor)
+        total = self._repository.count_matches(event_id, session.id, search_id, unlocked=session.unlocked)
+        return CountedPage(views, found.next_cursor, total)
 
     def zip_files(self, session: GuestSession, photo_ids: list[uuid.UUID]) -> list[ZipFile]:
         return self._repository.zip_files(

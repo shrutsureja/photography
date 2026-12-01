@@ -7,7 +7,7 @@ import { PhotoGrid } from '@/components/photo/photo-grid';
 import { Button } from '@/components/ui/button';
 import { guestKeys } from '@/features/events/api';
 import { useGuestEvent } from '@/features/events/event-context';
-import { canLoadMore, photosOf, useAllPhotos } from '@/features/gallery/api';
+import { canLoadMore, photosOf, totalOf, useAllPhotos } from '@/features/gallery/api';
 import { GalleryLayout } from '@/features/gallery/gallery-layout';
 import { GalleryViewer } from '@/features/gallery/gallery-viewer';
 import { useOpenPhoto } from '@/features/gallery/use-open-photo';
@@ -67,7 +67,7 @@ export function AllPhotos({ session }: { session: GuestSession }) {
         slug={slug}
         photos={photos}
         viewer={viewer}
-        total={session.unlocked ? undefined : event.photo_count}
+        total={totalOf(query.data)}
         hasMore={canLoadMore(query)}
         loadMore={loadMore}
       />

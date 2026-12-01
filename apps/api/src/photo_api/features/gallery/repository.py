@@ -72,6 +72,25 @@ class GalleryRepository:
             )
             return cursor.fetchall()
 
+    def count_browse(self, event_id: uuid.UUID, *, unlocked: bool, folder_id: uuid.UUID | None) -> int:
+        """How many photos `browse` can list, with the same access rule."""
+        with self._db.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT count(*) FROM photos p JOIN folders fo ON fo.id = p.folder_id
+                WHERE """
+                + _REACHABLE
+                + " AND (%(folder)s::uuid IS NULL OR p.folder_id = %(folder)s)",
+                {"event": event_id, "unlocked": unlocked, "folder": folder_id},
+            ).fetchone()
+        return 0 if row is None else int(row[0])
+
+    def count_matches(
+        self, event_id: uuid.UUID, session_id: uuid.UUID, search_id: uuid.UUID, *, unlocked: bool
+    ) -> int:
+        """How many results `matches` can list, with the same access rule."""
+        return len(self.matched_ids(event_id, session_id, search_id, unlocked=unlocked))
+
     def matches(
         self,
         event_id: uuid.UUID,

@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('tab=all'),
 }));
 
-const NO_PHOTOS = { items: [], next_cursor: null };
+const NO_PHOTOS = { items: [], next_cursor: null, total: 0 };
 
 beforeEach(() => router.replace.mockClear());
 

@@ -609,6 +609,24 @@ export interface components {
             /** Zips Ready */
             zips_ready: number;
         };
+        /** CountedPageOf[MatchedPhoto] */
+        CountedPageOf_MatchedPhoto_: {
+            /** Items */
+            items: components["schemas"]["MatchedPhoto"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /** CountedPageOf[Photo] */
+        CountedPageOf_Photo_: {
+            /** Items */
+            items: components["schemas"]["Photo"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
         /** Download */
         Download: {
             /**
@@ -891,20 +909,6 @@ export interface components {
         PageOf_Folder_: {
             /** Items */
             items: components["schemas"]["Folder"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
-        /** PageOf[MatchedPhoto] */
-        PageOf_MatchedPhoto_: {
-            /** Items */
-            items: components["schemas"]["MatchedPhoto"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
-        /** PageOf[Photo] */
-        PageOf_Photo_: {
-            /** Items */
-            items: components["schemas"]["Photo"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -2052,7 +2056,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageOf_Photo_"];
+                    "application/json": components["schemas"]["CountedPageOf_Photo_"];
                 };
             };
             /** @description Client Error */
@@ -2191,7 +2195,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageOf_MatchedPhoto_"];
+                    "application/json": components["schemas"]["CountedPageOf_MatchedPhoto_"];
                 };
             };
             /** @description Client Error */

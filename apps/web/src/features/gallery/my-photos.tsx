@@ -18,7 +18,7 @@ import {
 import { DownloadAllDialog } from '@/features/downloads/download-all-dialog';
 import { guestKeys } from '@/features/events/api';
 import { useGuestEvent } from '@/features/events/event-context';
-import { canLoadMore, photosOf, useMatches } from '@/features/gallery/api';
+import { canLoadMore, photosOf, totalOf, useMatches } from '@/features/gallery/api';
 import { canBrowse, GalleryLayout } from '@/features/gallery/gallery-layout';
 import { GalleryViewer } from '@/features/gallery/gallery-viewer';
 import { MissingPhotosDialog } from '@/features/gallery/missing-photos-dialog';
@@ -71,14 +71,14 @@ function Matches({ session, searchId }: { session: GuestSession; searchId: strin
     [fetchNextPage],
   );
   const viewer = useOpenPhoto();
-  // Written by the search itself. After a reload it is unknown until every page is in.
+  // Written by the search itself, for before the first page arrives.
   const { data: searched } = useQuery<number>({
     queryKey: guestKeys.matchCount(slug, searchId),
     queryFn: skipToken,
   });
   const photos = photosOf(query.data);
   const complete = query.isSuccess && !query.hasNextPage;
-  const count = complete ? photos.length : searched;
+  const count = totalOf(query.data) ?? searched;
   const empty = complete && photos.length === 0;
   const status = query.data ? 'ready' : query.isError ? 'error' : 'loading';
 
