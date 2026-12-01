@@ -28,6 +28,7 @@ class EventRecord:
     max_distance: float
     theme: str
     has_unlock_code: bool
+    cover_photo_id: uuid.UUID | None
     photo_count: int
     created_at: datetime
 

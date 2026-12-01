@@ -19,6 +19,7 @@ from photo_api.features.events.models import (
     Visibility,
 )
 from photo_api.features.events.repository import EventRepository
+from photo_api.features.photos.models import PhotoStatus
 
 _SLUG_PREFIX_LENGTH = 40
 
@@ -83,6 +84,20 @@ class EventsService:
 
     def public_photo_count(self, event_id: uuid.UUID) -> int:
         return self._repository.count_public_photos(event_id)
+
+    def set_cover(self, owner_id: uuid.UUID, event_id: uuid.UUID, photo_id: uuid.UUID | None) -> EventRecord:
+        self.owned(owner_id, event_id)
+        if photo_id is not None:
+            status = self._repository.photo_status(event_id, photo_id)
+            if status is None:
+                raise NotFoundError
+            if status != PhotoStatus.READY:
+                raise ConflictError("Only a processed photo can be the cover.", code="photo_not_ready")
+        self._repository.set_cover(event_id, owner_id, photo_id)
+        return self.owned(owner_id, event_id)
+
+    def public_cover_photo(self, event_id: uuid.UUID) -> uuid.UUID | None:
+        return self._repository.public_cover_photo(event_id)
 
     def create_folder(
         self, owner_id: uuid.UUID, event_id: uuid.UUID, name: str, visibility: Visibility

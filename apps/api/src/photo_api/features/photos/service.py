@@ -11,7 +11,7 @@ from photo_api.core.object_keys import Variant, object_key
 from photo_api.core.pagination import Page, PageRequest, paginate, time_cursor
 from photo_api.core.photo_urls import PhotoUrls
 from photo_api.core.ports import Storage, Transactor
-from photo_api.features.events.models import FolderRecord
+from photo_api.features.events.models import FolderRecord, Visibility
 from photo_api.features.events.service import EventsService
 from photo_api.features.photos.models import (
     NEEDS_UPLOAD,
@@ -147,6 +147,43 @@ class PhotosService:
             return StudioPhotoView(photo, None, None)
         urls = self._urls.for_photo(photo.event_id, photo.id)
         return StudioPhotoView(photo, urls.thumb_url, urls.preview_url)
+
+    def move(
+        self,
+        owner_id: uuid.UUID,
+        event_id: uuid.UUID,
+        photo_ids: list[uuid.UUID],
+        folder_id: uuid.UUID,
+        *,
+        confirm_public: bool,
+    ) -> int:
+        """Moves photos within one event. Returns how many changed folder.
+
+        Access rules read the folder on every request, so the move is effective immediately.
+        """
+        self._events.owned(owner_id, event_id)
+        target = self._events.owned_folder(owner_id, folder_id)
+        if target.event_id != event_id:
+            raise NotFoundError
+        wanted = list(dict.fromkeys(photo_ids))
+        with self._transactor.transaction():
+            found = self._repository.lock_in_event(event_id, wanted)
+            if len(found) != len(wanted):
+                raise NotFoundError
+            moving = [photo for photo in found if photo.folder_id != folder_id]
+            if not moving:
+                return 0
+            if target.visibility == Visibility.PUBLIC and not confirm_public:
+                sources = self._repository.folder_visibilities(list({photo.folder_id for photo in moving}))
+                exposed = sum(1 for photo in moving if sources[photo.folder_id] != Visibility.PUBLIC)
+                if exposed:
+                    raise ConflictError(
+                        "These photos are private now. Confirm to make them public.",
+                        code="confirmation_required",
+                        details={"becoming_public": exposed},
+                    )
+            self._repository.set_folder([photo.id for photo in moving], folder_id)
+        return len(moving)
 
     def delete(self, owner_id: uuid.UUID, photo_id: uuid.UUID) -> None:
         with self._transactor.transaction():

@@ -6,7 +6,7 @@ Ids are UUIDs. Times are `timestamptz`. Deleting an event removes everything und
 |---|---|
 | `users` | email (unique, lowercase), password_hash |
 | `sessions` | token_hash, kind `user` or `guest`, user_id or guest_id, event_id, visitor_id, guest_name, consent_version, consented_at, unlocked_at, unlock_version, expires_at |
-| `events` | owner_id, name, event_date, slug unique, status, browse_public (default on), unlock_code_hash, unlock_version, max_distance, theme, delete_after, purged_at |
+| `events` | owner_id, name, event_date, slug unique, status, browse_public (default on), unlock_code_hash, unlock_version, max_distance, theme, cover_photo_id (null; composite key to the event's own photo, cleared when the photo is deleted), delete_after, purged_at |
 | `folders` | event_id, name unique per event, visibility `public` or `private` (default), position |
 | `photos` | event_id, folder_id, filename, sha256, content_type, status, width, height, taken_at, bytes_original, bytes_preview, bytes_thumb, crc_original, crc_preview, face_count, face_model, timings jsonb, error, uploaded_at, ready_at. Unique (event_id, sha256) |
 | `faces` | event_id, photo_id, model, embedding halfvec(512), bbox (fractions of width and height), det_score |
@@ -22,6 +22,7 @@ Ids are UUIDs. Times are `timestamptz`. Deleting an event removes everything und
 
 ## What the database enforces
 - A photo's folder and a face's photo belong to the same event (composite foreign keys).
+- A cover photo belongs to its event (composite foreign key).
 - A folder with photos cannot be deleted; deleting an event cascades to everything.
 - A session is either a photographer's or a guest's, never both.
 - **No vector index** on `faces` ([decisions](../decisions.md)).

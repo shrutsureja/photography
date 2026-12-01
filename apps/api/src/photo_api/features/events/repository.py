@@ -17,7 +17,7 @@ from photo_api.features.events.models import (
 _EVENT: LiteralString = """
     SELECT e.id, e.owner_id, e.name, e.event_date, e.slug, e.status, e.browse_public, e.max_distance,
            e.theme,
-           e.unlock_code_hash IS NOT NULL AS has_unlock_code,
+           e.unlock_code_hash IS NOT NULL AS has_unlock_code, e.cover_photo_id,
            (SELECT count(*) FROM photos p
              WHERE p.event_id = e.id AND p.status <> 'pending_upload') AS photo_count,
            e.created_at
@@ -138,6 +138,36 @@ class EventRepository:
             ).fetchone()
         assert row is not None
         return row[0]
+
+    def photo_status(self, event_id: uuid.UUID, photo_id: uuid.UUID) -> str | None:
+        """The photo's status, or None when this event has no such photo."""
+        with self._db.connection() as conn:
+            row = conn.execute(
+                "SELECT status FROM photos WHERE id = %s AND event_id = %s", (photo_id, event_id)
+            ).fetchone()
+        return None if row is None else row[0]
+
+    def set_cover(self, event_id: uuid.UUID, owner_id: uuid.UUID, photo_id: uuid.UUID | None) -> bool:
+        with self._db.connection() as conn:
+            result = conn.execute(
+                "UPDATE events SET cover_photo_id = %s WHERE id = %s AND owner_id = %s",
+                (photo_id, event_id, owner_id),
+            )
+        return result.rowcount == 1
+
+    def public_cover_photo(self, event_id: uuid.UUID) -> uuid.UUID | None:
+        """The cover, only while it is ready and in a public folder. Read afresh on every request."""
+        with self._db.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT p.id FROM events e
+                JOIN photos p ON p.id = e.cover_photo_id AND p.event_id = e.id
+                JOIN folders fo ON fo.id = p.folder_id
+                WHERE e.id = %s AND p.status = 'ready' AND fo.visibility = 'public'
+                """,
+                (event_id,),
+            ).fetchone()
+        return None if row is None else row[0]
 
     def add_folder(self, folder_id: uuid.UUID, event_id: uuid.UUID, name: str, visibility: str) -> None:
         try:

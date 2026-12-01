@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from photo_api.features.events.models import EventChanges, EventRecord, EventStatus
 from photo_api.features.events.schemas import (
+    CoverChoice,
     Event,
     EventCreate,
     EventUpdate,
@@ -31,6 +32,7 @@ def _event(record: EventRecord, events: EventsService) -> Event:
         max_distance=round(record.max_distance, 4),
         theme=record.theme,
         has_unlock_code=record.has_unlock_code,
+        cover_photo_id=record.cover_photo_id,
         photo_count=record.photo_count,
         created_at=record.created_at,
     )
@@ -63,6 +65,11 @@ def update_event(event_id: uuid.UUID, body: EventUpdate, user: CurrentUser, cont
 @router.post("/events/{event_id}/unlock-code")
 def rotate_unlock_code(event_id: uuid.UUID, user: CurrentUser, container: ContainerDep) -> UnlockCode:
     return UnlockCode(code=container.events.rotate_unlock_code(user.id, event_id))
+
+
+@router.put("/events/{event_id}/cover")
+def set_cover(event_id: uuid.UUID, body: CoverChoice, user: CurrentUser, container: ContainerDep) -> Event:
+    return _event(container.events.set_cover(user.id, event_id, body.photo_id), container.events)
 
 
 @router.get("/events/{event_id}/folders")

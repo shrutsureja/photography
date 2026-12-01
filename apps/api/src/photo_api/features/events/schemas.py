@@ -22,6 +22,7 @@ class Event(BaseModel):
     max_distance: float
     theme: str
     has_unlock_code: bool
+    cover_photo_id: uuid.UUID | None
     photo_count: int
     created_at: datetime
 
@@ -42,6 +43,12 @@ class EventUpdate(BaseModel):
     browse_public: bool | None = None
     max_distance: float | None = Field(default=None, ge=0.2, le=0.8)
     theme: EventTheme | None = None
+
+
+class CoverChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    photo_id: uuid.UUID | None
 
 
 class UnlockCode(BaseModel):
