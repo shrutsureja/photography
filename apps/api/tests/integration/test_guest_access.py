@@ -283,3 +283,38 @@ def test_matches_page_through_everything(world: World, wedding: Wedding) -> None
     assert sorted(paged) == sorted([wedding.open_photo, *more])
     browsed = [photo["id"] for photo in pages(guest.client, f"{guest.base}/photos", limit=3)]
     assert sorted(browsed) == sorted([wedding.open_photo, wedding.other_person, *more])
+
+
+def _totals(guest: Guest, path: str, limit: int) -> tuple[set[int], int]:
+    """Every page's `total`, and how many items came back in all."""
+    totals: set[int] = set()
+    seen = 0
+    cursor: str | None = None
+    while True:
+        params: dict[str, str | int] = {"limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        body = ok(guest.client.get(f"{guest.base}{path}", params=params))
+        totals.add(body["total"])
+        seen += len(body["items"])
+        cursor = body["next_cursor"]
+        if cursor is None:
+            return totals, seen
+
+
+def test_page_totals_follow_what_the_session_may_see(world: World, wedding: Wedding) -> None:
+    guest = Guest.arrive(world, wedding.event)
+    search_id = guest.search(selfie(ASHA))
+
+    assert _totals(guest, "/photos", 1) == ({2}, 2)
+    assert _totals(guest, f"/searches/{search_id}/photos", 1) == ({1}, 1)
+
+    code = wedding.studio.unlock_code(wedding.event)
+    ok(guest.unlock(code))
+
+    assert _totals(guest, "/photos", 1) == ({3}, 3)
+    # A search made before unlocking does not gain private photos; a new one does.
+    assert _totals(guest, f"/searches/{search_id}/photos", 1) == ({1}, 1)
+    assert _totals(guest, f"/searches/{guest.search(selfie(ASHA))}/photos", 1) == ({2}, 2)
+    in_private = ok(guest.client.get(f"{guest.base}/photos", params={"folder_id": wedding.private["id"]}))
+    assert in_private["total"] == 1

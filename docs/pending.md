@@ -17,9 +17,7 @@ Updated 2026-11-30. One list for everything open. Build an item only when the ow
   bulk ingest, cached gallery links, failure tests, matching numbers on 200 real photos. Not merged.
 
 ## Bugs
-- [ ] **B1. Photo count grows while scrolling** for unlocked guests ("4 of 100", then 200). `photo_count` covers public
-  photos only, so the viewer falls back to the number loaded. Fix: the guest photo pages return an exact `total`, counted
-  with the same access rule as the photos. Also fixes "My photos" on reopening an older search.
+None known.
 
 ## Features from manual testing
 | # | Improvement | Today | Needed |
@@ -33,7 +31,7 @@ Updated 2026-11-30. One list for everything open. Build an item only when the ow
 | 7 | Cover photo on the landing page and WhatsApp preview | Coloured blocks, no image | Choose a cover in the studio |
 | 8 | Selfie with several faces | Rejected, retake | Idea, not asked for: let the guest tap their own face |
 
-Suggested order: B1, 3, 2 with 5, 6, 7, 1, 4.
+Suggested order: 3, 2 with 5, 6, 7, 1, 4.
 
 ## Technical
 - [ ] Observability after the first deployment ([scope](product/phase-1.md#running-it-during-the-wedding-after-the-app-works)).

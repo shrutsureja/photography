@@ -8,7 +8,7 @@ import { apiRequest } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 
 export type Photo = components['schemas']['Photo'];
-export type PhotoPage = components['schemas']['PageOf_Photo_'];
+export type PhotoPage = components['schemas']['CountedPageOf_Photo_'];
 type Download = components['schemas']['Download'];
 type Feedback = components['schemas']['Feedback'];
 
@@ -69,6 +69,11 @@ export function photosOf(data: InfiniteData<PhotoPage> | undefined): Photo[] {
   return data?.pages.flatMap((page) => page.items) ?? [];
 }
 
+/** What the server counted on the newest page it sent: every photo this guest may see. */
+export function totalOf(data: InfiniteData<PhotoPage> | undefined): number | undefined {
+  return data?.pages.at(-1)?.total;
+}
+
 /** Whether the viewer may ask for the next page by itself. A failed one waits for a tap. */
 export function canLoadMore(query: {
   hasNextPage: boolean;
@@ -119,6 +124,7 @@ export function removeMatch(
             ...data,
             pages: data.pages.map((page) => ({
               ...page,
+              total: Math.max(0, page.total - 1),
               items: page.items.filter((photo) => photo.id !== photoId),
             })),
           }

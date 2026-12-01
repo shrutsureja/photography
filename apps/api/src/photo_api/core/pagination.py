@@ -26,6 +26,15 @@ class Page[T]:
     next_cursor: str | None
 
 
+@dataclass(frozen=True)
+class CountedPage[T]:
+    """A page that also says how many items the whole listing holds."""
+
+    items: list[T]
+    next_cursor: str | None
+    total: int
+
+
 def paginate[T](rows: list[T], limit: int, key: Callable[[T], tuple[str, str]]) -> Page[T]:
     """`rows` holds up to limit + 1 results in order; `key` gives a row's sort position."""
     if len(rows) <= limit:

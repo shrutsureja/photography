@@ -10,7 +10,7 @@ from typing import NoReturn
 from photo_api.core.errors import DomainError, InvalidInputError, NotFoundError
 from photo_api.core.ids import new_id
 from photo_api.core.imaging import SELFIE_MAX_PIXELS, ImageUnreadableError, decode_image
-from photo_api.core.pagination import Page, PageRequest
+from photo_api.core.pagination import CountedPage, PageRequest
 from photo_api.core.ports import Face, FaceEngine, Transactor
 from photo_api.features.analytics.models import EventName
 from photo_api.features.analytics.service import AnalyticsService
@@ -158,7 +158,9 @@ class SearchService:
             )
         raise SelfieRejectedError(reason)
 
-    def matches(self, session: GuestSession, search_id: uuid.UUID, page: PageRequest) -> Page[MatchView]:
+    def matches(
+        self, session: GuestSession, search_id: uuid.UUID, page: PageRequest
+    ) -> CountedPage[MatchView]:
         self.require_own(session, search_id)
         return self._gallery.matches(session, search_id, page)
 
