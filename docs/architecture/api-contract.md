@@ -56,8 +56,8 @@ Calling `complete` again is harmless. One unknown id makes the whole request `40
 | POST `/public/events/{slug}/consent` | consent_version | GuestSession |
 | POST `/public/events/{slug}/unlock` | code | GuestSession; `422 invalid_code`, `429 rate_limited` |
 | POST `/public/events/{slug}/searches` | multipart `selfie`, up to 10 MB | `{search_id, match_count}` or 422 with a rejection code |
-| GET `/public/events/{slug}/searches/{id}/photos` | | Page of Photo with `distance`, closest first |
-| GET `/public/events/{slug}/photos` | `?folder_id=` | Page of Photo, oldest first; `404` when browsing is not allowed |
+| GET `/public/events/{slug}/searches/{id}/photos` | | Counted page of Photo with `distance`, closest first |
+| GET `/public/events/{slug}/photos` | `?folder_id=` | Counted page of Photo, oldest first; `404` when browsing is not allowed |
 | POST `/public/events/{slug}/photos/{id}/download` | | `{url, filename, expires_at}` |
 | POST `/public/events/{slug}/downloads` | quality `phone` (default) or `original`; and `scope: "matches"` with `search_id`, or `photo_ids` (1 to 500) | ZipDownload |
 | GET `/public/events/{slug}/downloads/{id}` | | ZipDownload |
@@ -112,6 +112,8 @@ Anything else, including extra properties, is `422`.
   bytes_original, error}`. Until the photo is `ready`, `width`, `height`, the URLs, `taken_at` and `face_count`
   are null. `status` is `pending_upload`, `uploaded`, `processing`, `ready` or `failed`
 - `photo_count` counts photos the server has accepted (not `pending_upload`)
+- **Counted page** `{items, next_cursor, total}`. `total` is every photo the session may see under the same filter (the
+  folder, or the search), counted with the same access rule as the items, so it is right for unlocked guests too
 - **Progress** `{counts: {pending_upload, uploaded, processing, ready, failed}, pending_jobs, oldest_pending_seconds}`
 - **PublicEvent** `{name, event_date, cover_url, photo_count, browse_public, consent_version, theme}`. `photo_count`
   counts ready photos in public folders. `cover_url` is null until cover selection exists
