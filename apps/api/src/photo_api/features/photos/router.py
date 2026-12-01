@@ -6,6 +6,8 @@ from photo_api.features.photos.models import PhotoStatus, StudioPhotoView, Uploa
 from photo_api.features.photos.schemas import (
     CompletedUpload,
     CompleteRequest,
+    MoveRequest,
+    MoveResult,
     Progress,
     StatusCounts,
     StudioPhoto,
@@ -67,6 +69,16 @@ def list_event_photos(
     return PageOf[StudioPhoto](
         items=[_studio_photo(item) for item in found.items], next_cursor=found.next_cursor
     )
+
+
+@router.post("/events/{event_id}/photos/move")
+def move_photos(
+    event_id: uuid.UUID, body: MoveRequest, user: CurrentUser, container: ContainerDep
+) -> MoveResult:
+    moved = container.photos.move(
+        user.id, event_id, body.photo_ids, body.folder_id, confirm_public=body.confirm_public
+    )
+    return MoveResult(moved=moved)
 
 
 @router.delete("/photos/{photo_id}", status_code=204)

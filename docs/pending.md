@@ -26,11 +26,11 @@ Updated 2026-11-30. One list for everything open. Build an item only when the ow
 |---|---|---|---|
 | 1 | Studio: clicking a photo opens a full-screen gallery | Opens the image file in a new tab | Web only; reuse the guest viewer |
 | 2 | Guests browse by ceremony folder (Haldi, Mehendi, Wedding) | Studio makes many folders and one code unlocks all private ones. **Guests cannot see folders** | Folder list for guests, only those the session may see; tabs; folder order |
-| 3 | Move photos between folders, one or many | Delete and upload again | Bulk move in the API. Confirm before private becomes public; making private takes effect at once in search, gallery and ZIPs |
+| 3 | Move photos between folders, one or many | Delete and upload again | API done (`POST /events/{id}/photos/move`); web still to do. Confirm before private becomes public; making private takes effect at once in search, gallery and ZIPs |
 | 4 | Unique people | "Faces" counts every face found | Group similar faces per event and show "People", as approximate. Settle the threshold first. Showing photographers each person needs its own decision: those guests never consented |
 | 5 | Folder chip on "My photos" | Guests never get folder names | **Design first**, with 2: chip on the photo (an exception to "nothing covers photos") or folder headings with filter chips |
 | 6 | Larger photos on phones | Two or three to a row | **Design first**: larger rows, one per row, or a switch. Thumbs are 480 px, so full width needs a third size (about 1080 px) |
-| 7 | Cover photo on the landing page and WhatsApp preview | Coloured blocks, no image | Choose a cover in the studio |
+| 7 | Cover photo on the landing page and WhatsApp preview | Coloured blocks, no image | Choose a cover in the studio. API done (`PUT /events/{id}/cover`); web picker and WhatsApp preview still to do |
 | 8 | Selfie with several faces | Rejected, retake | Idea, not asked for: let the guest tap their own face |
 
 Suggested order: B1, 3, 2 with 5, 6, 7, 1, 4.

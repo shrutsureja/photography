@@ -9,6 +9,7 @@ from typing import Protocol
 from photo_api.core.clock import Clock
 from photo_api.core.errors import InvalidInputError, NotFoundError, UnauthorizedError
 from photo_api.core.ids import digest, new_id, new_session_token
+from photo_api.core.photo_urls import PhotoUrls
 from photo_api.core.ports import Transactor
 from photo_api.core.rate_limit import RateLimit, RateLimiter
 from photo_api.core.security import SecretHasher
@@ -52,6 +53,7 @@ class GuestsService:
         limiter: RateLimiter,
         transactor: Transactor,
         clock: Clock,
+        urls: PhotoUrls,
     ) -> None:
         self._repository = repository
         self._events = events
@@ -62,13 +64,15 @@ class GuestsService:
         self._limiter = limiter
         self._transactor = transactor
         self._clock = clock
+        self._urls = urls
 
     def public_event(self, slug: str) -> PublicEventView:
         event = self._events.published(slug)
+        cover_id = self._events.public_cover_photo(event.id)
         return PublicEventView(
             name=event.name,
             event_date=event.event_date,
-            cover_url=None,
+            cover_url=None if cover_id is None else self._urls.for_photo(event.id, cover_id).preview_url,
             photo_count=self._events.public_photo_count(event.id),
             browse_public=event.browse_public,
             consent_version=CONSENT_VERSION,

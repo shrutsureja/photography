@@ -135,6 +135,7 @@ def build_container(
         limiter,
         db,
         clock,
+        urls,
     )
     downloads = DownloadsService(download_repository, gallery, search, analytics, jobs, storage, db, clock)
     zip_builder = ZipBuilder(

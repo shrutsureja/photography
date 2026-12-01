@@ -69,6 +69,25 @@ class PhotoRepository:
             )
             return cursor.fetchall()
 
+    def lock_in_event(self, event_id: uuid.UUID, photo_ids: list[uuid.UUID]) -> list[PhotoRecord]:
+        with self._db.connection() as conn, conn.cursor(row_factory=class_row(PhotoRecord)) as cursor:
+            cursor.execute(
+                _PHOTO + "WHERE p.event_id = %s AND p.id = ANY(%s) ORDER BY p.id FOR UPDATE OF p",
+                (event_id, photo_ids),
+            )
+            return cursor.fetchall()
+
+    def folder_visibilities(self, folder_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+        with self._db.connection() as conn:
+            rows = conn.execute(
+                "SELECT id, visibility FROM folders WHERE id = ANY(%s)", (folder_ids,)
+            ).fetchall()
+        return {row[0]: row[1] for row in rows}
+
+    def set_folder(self, photo_ids: list[uuid.UUID], folder_id: uuid.UUID) -> None:
+        with self._db.connection() as conn:
+            conn.execute("UPDATE photos SET folder_id = %s WHERE id = ANY(%s)", (folder_id, photo_ids))
+
     def mark_uploaded(self, photo_id: uuid.UUID, now: datetime) -> None:
         with self._db.connection() as conn:
             conn.execute(

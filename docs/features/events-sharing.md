@@ -17,6 +17,12 @@ New events have `browse_public` on. Each event has a theme, one of `EventTheme` 
 Every photo is in exactly one folder. A folder is `public` or `private`, and changing it takes effect on the
 next request. New folders are private, so nothing leaks by accident. Only an empty folder can be deleted.
 
+## Moving photos
+`POST /events/{id}/photos/move` moves up to 100 photos of one event to another folder of the same event. Moving
+private to public needs `confirm_public: true` (else `409 confirmation_required`). Access is read from the folder
+on every request, so a photo made private leaves search, gallery and downloads at once, and queued or ready ZIPs
+that contain it expire.
+
 ## Guest entry
 Name and phone, unverified. Same phone in the same event reuses the guest row, but never grants more than
 a new session would: an unverified phone must not expose someone else's matches, consent or unlocked state.
@@ -40,7 +46,11 @@ Unlock: 8-character code per event, stored hashed, five tries per session per 15
 event per 15 minutes. Rotating the code ends existing unlocks.
 
 ## Cover photo
-Not built (a "should have"). The public event answers `cover_url: null`.
+The studio picks one ready photo of the event (`PUT /events/{id}/cover`, null clears). The landing page shows it
+only while the photo is in a public folder: `cover_url` (the preview) is worked out on every read of the public
+event, so a folder turned private, a move to a private folder or a deleted photo shows no cover at once. A private
+photo can be chosen, but stays hidden until its folder is public. The web studio picker and the WhatsApp preview
+image are not built yet.
 
 ## Code
 API: `features/auth`, `features/events`, `features/guests`. Web: `features/events`.

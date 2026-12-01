@@ -25,9 +25,9 @@ def _tables(url: str) -> set[str]:
 
 def test_up_applies_once(empty_database: Callable[[], str], directory: Path) -> None:
     url = empty_database()
-    assert [s.applied_at for s in migrate.status(url, directory)] == [None]
+    assert [s.applied_at for s in migrate.status(url, directory)] == [None, None]
 
-    assert migrate.up(url, directory) == ["0001_initial.sql"]
+    assert migrate.up(url, directory) == ["0001_initial.sql", "0002_event_cover.sql"]
     assert migrate.up(url, directory) == []
 
     assert all(state.applied_at for state in migrate.status(url, directory))
@@ -39,7 +39,7 @@ def test_a_changed_file_is_refused(empty_database: Callable[[], str], directory:
     migrate.up(url, directory)
     first = directory / "0001_initial.sql"
     first.write_text(first.read_text() + "\n-- edited\n")
-    (directory / "0002_more.sql").write_text("CREATE TABLE more (id int);")
+    (directory / "0003_more.sql").write_text("CREATE TABLE more (id int);")
 
     with pytest.raises(MigrationError, match="changed after it was applied"):
         migrate.up(url, directory)
@@ -57,9 +57,9 @@ def test_a_missing_file_is_refused(empty_database: Callable[[], str], directory:
 
 def test_a_lower_number_added_late_is_refused(empty_database: Callable[[], str], directory: Path) -> None:
     url = empty_database()
-    (directory / "0003_later.sql").write_text("CREATE TABLE later (id int);")
+    (directory / "0010_later.sql").write_text("CREATE TABLE later (id int);")
     migrate.up(url, directory)
-    (directory / "0002_late.sql").write_text("CREATE TABLE late (id int);")
+    (directory / "0003_late.sql").write_text("CREATE TABLE late (id int);")
 
     with pytest.raises(MigrationError, match="Renumber"):
         migrate.up(url, directory)
@@ -67,13 +67,13 @@ def test_a_lower_number_added_late_is_refused(empty_database: Callable[[], str],
 
 def test_a_failing_migration_leaves_nothing(empty_database: Callable[[], str], directory: Path) -> None:
     url = empty_database()
-    (directory / "0002_broken.sql").write_text("CREATE TABLE half (id int); SELECT nonsense;")
+    (directory / "0003_broken.sql").write_text("CREATE TABLE half (id int); SELECT nonsense;")
 
     with pytest.raises(psycopg.Error):
         migrate.up(url, directory)
 
     assert "half" not in _tables(url)
-    assert [s.applied_at is None for s in migrate.status(url, directory)] == [False, True]
+    assert [s.applied_at is None for s in migrate.status(url, directory)] == [False, False, True]
 
 
 def test_two_runners_apply_each_file_once(empty_database: Callable[[], str], directory: Path) -> None:
@@ -83,7 +83,11 @@ def test_two_runners_apply_each_file_once(empty_database: Callable[[], str], dir
         futures = [pool.submit(migrate.up, url, directory) for _ in range(2)]
         results = [future.result() for future in futures]
 
-    assert sorted(len(applied) for applied in results) == [0, 1]
+    # The runners may split the files between them, but each file is applied by exactly one.
+    assert sorted(name for applied in results for name in applied) == [
+        "0001_initial.sql",
+        "0002_event_cover.sql",
+    ]
 
 
 @pytest.mark.parametrize("name", ["1_short.sql", "0001_second.sql"])

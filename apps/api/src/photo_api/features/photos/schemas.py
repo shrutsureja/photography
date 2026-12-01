@@ -40,6 +40,18 @@ class CompleteRequest(BaseModel):
     photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BATCH)
 
 
+class MoveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BATCH)
+    folder_id: uuid.UUID
+    confirm_public: bool = False
+
+
+class MoveResult(BaseModel):
+    moved: int
+
+
 class CompletedUpload(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
