@@ -17,8 +17,8 @@ export interface PhotoViewerProps {
   index: number | null;
   onIndexChange: (index: number) => void;
   onClose: () => void;
-  /** The caller asks the API for a fresh download URL and uses it at once. */
-  onDownload: (photo: GalleryPhoto) => void;
+  /** The caller asks the API for a fresh download URL and uses it at once. Without it, no Download button. */
+  onDownload?: (photo: GalleryPhoto) => void;
   isDownloading?: boolean;
   /** Shown on the "My photos" tab only. Asked for twice, because it cannot be undone. */
   onNotMe?: (photo: GalleryPhoto) => void;
@@ -113,20 +113,22 @@ export function PhotoViewer({
                         Not me
                       </Button>
                     ) : null}
-                    <Button
-                      variant="stage"
-                      size="lg"
-                      className="flex-1"
-                      disabled={isDownloading}
-                      onClick={() => onDownload(current)}
-                    >
-                      {isDownloading ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <DownloadIcon aria-hidden="true" data-icon="inline-start" />
-                      )}
-                      {isDownloading ? 'Preparing' : 'Download'}
-                    </Button>
+                    {onDownload ? (
+                      <Button
+                        variant="stage"
+                        size="lg"
+                        className="flex-1"
+                        disabled={isDownloading}
+                        onClick={() => onDownload(current)}
+                      >
+                        {isDownloading ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <DownloadIcon aria-hidden="true" data-icon="inline-start" />
+                        )}
+                        {isDownloading ? 'Preparing' : 'Download'}
+                      </Button>
+                    ) : null}
                   </>
                 )}
               </div>

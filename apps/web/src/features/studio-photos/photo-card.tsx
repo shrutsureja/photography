@@ -12,11 +12,14 @@ import { failureText, needsUpload } from '@/features/studio-photos/errors';
 export function PhotoCard({
   photo,
   retrying,
+  onOpen,
   onRetry,
   onDelete,
 }: {
   photo: StudioPhoto;
   retrying: boolean;
+  /** Called only for photos with a preview. */
+  onOpen: () => void;
   onRetry: () => void;
   onDelete: () => void;
 }) {
@@ -25,10 +28,9 @@ export function PhotoCard({
     <li className="flex min-w-0 flex-col gap-2 rounded-surface border bg-card p-2">
       <div className="flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-muted">
         {photo.thumb_url && photo.preview_url ? (
-          <a
-            href={photo.preview_url}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            onClick={onOpen}
             className="flex size-full items-center justify-center"
             aria-label={`Open ${photo.filename}`}
           >
@@ -41,7 +43,7 @@ export function PhotoCard({
               decoding="async"
               className="max-h-full max-w-full object-contain"
             />
-          </a>
+          </button>
         ) : (
           <ImageIcon aria-hidden="true" className="size-8 text-muted-foreground" />
         )}
