@@ -83,7 +83,11 @@ def test_two_runners_apply_each_file_once(empty_database: Callable[[], str], dir
         futures = [pool.submit(migrate.up, url, directory) for _ in range(2)]
         results = [future.result() for future in futures]
 
-    assert sorted(len(applied) for applied in results) == [0, 2]
+    # The runners may split the files between them, but each file is applied by exactly one.
+    assert sorted(name for applied in results for name in applied) == [
+        "0001_initial.sql",
+        "0002_event_cover.sql",
+    ]
 
 
 @pytest.mark.parametrize("name", ["1_short.sql", "0001_second.sql"])
